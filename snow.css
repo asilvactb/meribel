@@ -118,3 +118,11 @@ body:has(.expanded){overflow:hidden}
 .gd-report summary{cursor:pointer;min-height:44px;padding:12px 0;font-weight:500;list-style:inside disclosure-closed}
 .gd-report[open] summary{list-style-type:disclosure-open}
 .gd-report .gd-list a{font-size:14px}
+#app .gd-search{width:100%;min-width:0;font:400 16px var(--sans);padding:11px 12px;border:1px solid var(--line-2);border-radius:6px;color:var(--ink);background:var(--card);height:46px}
+.gd-report .gd-ranking button,.gd-how summary{padding:12px 0;min-height:44px;cursor:pointer}
+.gd-how{font-size:14px}.gd-how p{padding:4px 0 10px}
+.gd-list b{font:500 19px var(--display);font-variant-numeric:tabular-nums}
+.gd-list a>span:first-child{min-width:0;overflow-wrap:anywhere}
+#app .gd-scale b:nth-child(1){color:#096451}#app .gd-scale b:nth-child(2){color:#a35009}#app .gd-scale b:nth-child(3){color:#942948}
+#peaks .gd-badge{border:none;background:#173f39;color:white;font:500 13px var(--sans);padding:5px 8px;pointer-events:none}
+#peaks .gd-badge:before{border-top-color:#173f39}

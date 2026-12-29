@@ -1,7 +1,7 @@
-import {homeGuide} from './guide.js?v=4';
+import {homeGuide} from './guide.js?v=5';
 let stopGuide;
 import {busText} from "./alpine.js";
-import {mountain} from "./mountain.js?v=4";
+import {mountain} from "./mountain.js?v=5";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
 import { SUPABASE_URL, SUPABASE_KEY, LOGINS } from "./config.js";
 import { CATS, parseQuick, balances, settle, defaultStatus, NEXT_STATUS } from "./logic.js";
