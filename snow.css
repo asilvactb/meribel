@@ -115,3 +115,6 @@ body:has(.expanded){overflow:hidden}
 .gd-modes button:nth-child(1){color:#146654}.gd-modes button:nth-child(2){color:#974613}.gd-modes button:nth-child(3){color:#704686}
 #app .gd select{display:block;width:100%;min-width:0;scroll-margin-top:100px;border-radius:6px;background:var(--card);border:1px solid var(--line-2);color:var(--ink);height:46px;padding:0 10px;font-size:16px}
 .gd-info{font-size:14px}
+.gd-report summary{cursor:pointer;min-height:44px;padding:12px 0;font-weight:500;list-style:inside disclosure-closed}
+.gd-report[open] summary{list-style-type:disclosure-open}
+.gd-report .gd-list a{font-size:14px}

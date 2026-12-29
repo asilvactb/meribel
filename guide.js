@@ -36,8 +36,11 @@ export const runs=[
  ['Couloir Tournier',0,[957],'Só para especialistas. Entrada rochosa e passagem estreita.','atenção']
 ].map(([key,z,ids,note,type,lift])=>({key,z,ids,note,type,lift,name:({Chamois:'Chamois 2','Mures Rouges':'Mûres Rouges'})[key]||key}));
 const aliases={'Les Ours':'Ours','Combe de la Saulire':'Combe Saulire','Écureuil':'Ecureuil',Flocon:'Le Flocon'};
+const grades={70:'Verde',71:'Azul',72:'Vermelha',73:'Preta'};
 const paris=d=>d.toLocaleString('sv-SE',{timeZone:'Europe/Paris'});
-export function plan([tracks,lifts,weather],date=new Date()){
+export function plan([tracks,lifts,weather],date=new Date(),readAt=date){
+ const stamp=paris(readAt);
+ if(stamp.slice(0,10)!==paris(date).slice(0,10)||Math.abs(date-readAt)>600000)tracks=lifts=null;
  const local=paris(date),h=+local.slice(11,13),tomorrow=h>=17,early=h<9||tomorrow;
  const hour=early?10:h,day=tomorrow?paris(new Date(+date+12*3600000)).slice(0,10):local.slice(0,10);
  const when=(tomorrow?'Amanhã': 'Hoje')+' · '+hour+'h';
@@ -53,9 +56,15 @@ export function plan([tracks,lifts,weather],date=new Date()){
   const w=zones[r.z],parts=r.ids.map(id=>tracks?.find(x=>x?.id===id&&x.name===(r.key==='Mauduit'?'Mauduit '+(r.ids.indexOf(id)+1):aliases[r.name]||r.name)));
   const lift=lifts?.find(x=>x?.name===r.lift);
   const known=parts.every(x=>typeof x?.opened==='boolean'),open=known&&parts.every(x=>x.opened);
-  const prepared=known&&parts.every(x=>x.groomed===true);
+  // The provider exposes a flag per section, never the time of the groomer pass.
+  const level=Math.max(...parts.map(x=>x?.level||0)),grade=grades[level]||'';
+  const reported=known&&parts.every(x=>typeof x.groomed==='boolean');
+  const prepared=!tomorrow&&reported&&parts.every(x=>x.groomed);
+  const grooming=tomorrow?'Preparação de amanhã por confirmar':!reported?'Preparação desconhecida':
+   prepared?'Preparada':parts.some(x=>x.groomed)?'Preparação parcial':'Não preparada';
+  const ready=!!(open&&prepared&&!early);
   const status=!known?'Por confirmar':open?'Aberta':parts.every(x=>x.opened||x.openedScheduled)?'Abertura prevista':parts.some(x=>x.opened)?'Abertura parcial':'Fechada';
-  const state=status+(prepared?' · preparada':'')+(lift?' · '+r.lift+(lift.opened?' em serviço':lift.openedScheduled?' previsto':' parado'):r.lift?' · remonte por confirmar':'');
+  const state=[grade,status,grooming].filter(Boolean).join(' · ')+(lift?' · '+r.lift+(lift.opened?' em serviço':lift.openedScheduled?' previsto':' parado'):r.lift?' · remonte por confirmar':'');
   let reason='';
   if(w?.storm||w?.rain)reason='Previsão desfavorável';
   else if(wind&&r.type!=='bosque')reason='Rajadas fortes na região';
@@ -64,25 +73,27 @@ export function plan([tracks,lifts,weather],date=new Date()){
   else if(hour>=12&&r.type==='manhã')reason='Preferível de manhã';
   else if(!early&&hour>=15&&r.z>=2)reason='Confirma as ligações de regresso';
   const candidate=!!lifts&&['bosque','alto','manhã'].includes(r.type)&&!reason&&w&&!wind&&
-   known&&prepared&&parts.every(x=>x.opened||(early&&x.openedScheduled))&&
+   known&&(tomorrow||prepared)&&parts.every(x=>x.opened||(early&&x.openedScheduled))&&
    (!r.lift||lift?.opened||(early&&lift?.openedScheduled));
-  return {...r,area:areas[r.z],state,reason,candidate,open,prepared,
+  return {...r,area:areas[r.z],grade,status,grooming,ready,state,reason,candidate,open,prepared,
    weather:w?heights[r.z]+' m · '+w.label:'Sem previsão local',
    score:(poor&&r.type==='bosque'?10:0)+(w?.t>1&&[1,3].includes(r.z)?3:0)};
  });
  const picks=rows.filter(r=>r.candidate).sort((a,b)=>b.score-a.score).slice(0,3);
  const title=!tracks||!lifts?'Sem dados de abertura':wind?'Vento forte nos vales':picks.length?picks[0].area:zones.every(w=>!w)?'Sem previsão':'Sem seleção confirmada';
  const advice=wind?'Evita travessias entre vales.':!picks.length?'Consulta o boletim da estância.':poor&&picks[0].type==='bosque'?'Com neve ou nevoeiro, privilegia a floresta.':picks[0].note;
- return {rows,picks,when,title,advice,early};
+ return {rows,picks,when,title,advice,early,tomorrow,stamp:stamp.slice(8,10)+'/'+stamp.slice(5,7)+' · '+stamp.slice(11,16)};
 }
 
-let pending,expires=0;
+let pending,expires=0,readAt;
 async function load(){
- if(Date.now()>=expires){
+ const today=paris(new Date()).slice(0,10);
+ if(!readAt||Date.now()>=expires||paris(readAt).slice(0,10)!==today){
+  readAt=new Date();
   expires=Date.now()+300000;
-  pending=Promise.all([api+'tracks',api+'lifts',forecast].map(async url=>{
+  pending=Promise.all([api+'tracks?day='+today,api+'lifts?day='+today,forecast].map(async url=>{
    try{
-    const res=await fetch(url,{signal:AbortSignal.timeout(8500),credentials:'omit'});
+    const res=await fetch(url,{signal:AbortSignal.timeout(8500),credentials:'omit',cache:'no-store'});
     if(res.ok&&Number(res.headers.get('Age'))<=600){
      const data=await res.json();
      if(Array.isArray(data))return data;
@@ -91,11 +102,20 @@ async function load(){
    return null;
   }));
  }
- return plan(await pending);
+ const started=readAt;
+ return plan(await pending,new Date(),started);
 }
 const links='<a href="https://m.itinemap.com/fr/les-3-vallees" target="_blank" rel="noreferrer">Estado oficial ↗</a> · <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo ↗</a> · <a href="https://www.youtube.com/watch?v=A8hl0mqYaBw" target="_blank" rel="noreferrer">Guia ↗</a>';
 const heading=p=>`<small>Onde esquiar · ${p.when}</small><h3>${p.title}</h3><p>${p.advice}</p>
- <p class="gd-meta">${p.early?'Plano provisório. Confirma a abertura de manhã.':'Seleção por previsão, abertura e preparação indicadas.'} Estados consultados às ${paris(new Date()).slice(11,16)} de França.</p>`;
+ <p class="gd-meta">${p.early?'Plano provisório. Confirma a abertura de manhã.':'Seleção por previsão, abertura e preparação indicadas.'} Consulta em França · ${p.stamp}. ${p.early&&!p.tomorrow?"Preparação indicada pela estância, sem data da máquina.":""}</p>`;
+const note=p=>p.tomorrow?'A preparação de amanhã ainda não está confirmada.':'O mapa indica a preparação por troço, sem data da última passagem da máquina.';
+function report(p){
+ const rows=p.rows.filter(r=>['Vermelha','Preta'].includes(r.grade));
+ return `<details class="gd-report"><summary>Vermelhas e pretas · ${p.tomorrow?'amanhã':'hoje'}</summary>
+ <p class="gd-meta">${note(p)} Pretas só para especialistas.</p>
+ ${!rows.length?'Sem boletim disponível.':''}
+ <div class="gd-list">${rows.map(r=>`<a href="#montanha" data-run="${r.key}"><span>${r.name}<em>${r.grade} · ${r.status}</em></span><span>${r.grooming} ↗</span></a>`).join('')}</div></details>`;
+}
 let selected='';
 function subscribe(el,draw){
  let alive=true;
@@ -108,9 +128,11 @@ function subscribe(el,draw){
 export function homeGuide(el){
  return subscribe(el,p=>{
   const back=p.rows.find(r=>r.key==='Hulotte');
+  const expanded=el.querySelector("details")?.open;
   el.innerHTML=heading(p)+`<div class="gd-list">${[...p.picks,p.rows.find(r=>r.key==='Forêt'),back].map(r=>`
-  <a href="#montanha" data-run="${r.key}"><span>${r.name}<em>${r===back?'Regresso a Morel':r.type==='plano'?'Evitar de prancha · 1 km plano':r.weather}</em></span><span>${r.state.split(' · ')[0]} ↗</span></a>`).join('')}</div>
-  <div class="gd-meta"><a href="#bus">Linha C para Morel ↗</a> · ${links}</div>`;
+  <a href="#montanha" data-run="${r.key}"><span>${r.name}<em>${r===back?'Regresso a Morel':r.type==='plano'?'Evitar de prancha · 1 km plano':[r.grade,r.grooming,r.weather].filter(Boolean).join(' · ')}</em></span><span>${r.status} ↗</span></a>`).join('')}</div>
+  ${report(p)}<div class="gd-meta"><a href="#bus">Linha C para Morel ↗</a> · ${links}</div>`;
+  if(expanded)el.querySelector('details').open=true;
   el.querySelectorAll('[data-run]').forEach(a=>a.onclick=()=>{selected=a.dataset.run});
  });
 }
@@ -135,13 +157,13 @@ export function mapGuide(el,map,features,manual){
  const category=r=>r.type==='plano'?1:p.picks.includes(r)?0:2;
  function paint(){
   layer?.clearLayers();
-  const list=p.rows.filter(r=>mode==='Todas'||(mode==='Seleção'?p.picks.includes(r):mode==='Planos'?r.type==='plano':mode==='Cuidados'?category(r)===2:false));
+  const list=p.rows.filter(r=>mode==='Todas'||(mode==='Seleção'?p.picks.includes(r):mode==='Preparadas'?r.ready&&['Vermelha','Preta'].includes(r.grade):mode==='Planos'?r.type==='plano':mode==='Cuidados'?category(r)===2:false));
   const active=p.rows.find(r=>r.key===focus);
   if(active&&!list.includes(active))list.push(active);
-  el.innerHTML=heading(p)+`<div class="gd-modes">${['Seleção','Planos','Cuidados','Todas','Ocultar'].map(m=>`<button aria-pressed="${mode===m}">${m}</button>`).join('')}</div>
-  <select aria-label="Localizar pista"><option value="">Localizar uma das ${p.rows.length} pistas…</option>${p.rows.map(r=>`<option value="${r.key}">${r.name} · ${r.area} · ${r.state.split(' · ')[0]}</option>`).join('')}</select>
+  el.innerHTML=heading(p)+`<div class="gd-modes">${['Seleção','Planos','Cuidados','Preparadas','Todas','Ocultar'].map(m=>`<button aria-pressed="${mode===m}">${m}</button>`).join('')}</div>
+  <select aria-label="Localizar pista"><option value="">Localizar uma das ${p.rows.length} pistas…</option>${p.rows.map(r=>`<option value="${r.key}">${r.name} · ${r.area} · ${r.status} · ${r.grooming}</option>`).join('')}</select>
   <div class="gd-info">${active?detail(active):list.length?list.length+' pistas destacadas. Toca num traçado para ver o conselho.':mode==='Ocultar'?'Destaques ocultos.':'Sem sugestões neste momento. Escolhe uma pista para consultar.'}</div>
-  <div class="gd-meta">${links}</div>`;
+  <div class="gd-meta">${mode==='Preparadas'?'Vermelhas e pretas abertas, marcadas como preparadas em todos os troços. Filtro técnico, sem avaliar o tempo. ':''}${note(p)}<br>${links}</div>`;
   const select=el.querySelector('select');
   select.value=focus;
   select.onchange=()=>{focus=highlight=select.value;paint()};
