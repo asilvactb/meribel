@@ -1,7 +1,7 @@
 import {drawSlopes} from './pistes.js';
 const winter=typeof document!=='undefined'&&document.documentElement.dataset.edition==='winter';
-import {busPanel,buildGrid,nearby,describe,analyse,summary,leaderboard} from './alpine.js';
-import {mapGuide} from './guide.js?v=winter2';
+import {busPanel,buildGrid,nearby,describe,analyse,summary,leaderboard} from './alpine.js?v=return1';
+import {mapGuide} from './guide.js?v=return1';
 let geoReady, features, stopMapGuide;
 async function ensureGeo(){
  if(!geoReady)geoReady=fetch('./trois-vallees.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{buildGrid(data);features=data}).then(()=>true).catch(()=>{geoReady=null;return false});
@@ -16,17 +16,28 @@ export function mountain(sb, base, person) {
  const root=document.querySelector('#v-montanha');
  const q=s=>root.querySelector(s);
  const clock=t=>new Date(t).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'});
+ let groupRequested=false,openMap;
+ function requestGroup(){groupRequested=true}
+ function locate(){
+   openMap?.();
+   if(current?.people.length){
+    groupRequested=false;
+    map?.fitBounds(current.people.map(p=>[p.lat,p.lon]),{maxZoom:16,padding:[38,48],animate:false});
+   }else groupRequested=!current;
+   window.scrollTo({top:0});
+ }
  function leave(){
+   openMap=null;
    stopMapGuide?.();++session;clearInterval(timer);document.onvisibilitychange=null;map?.remove();map=layer=line=current=null;lock=false;
    root.replaceChildren();
  }
  function show(view,me){
    if(root.dataset.page===view && root.childElementCount)return;
    leave();root.dataset.page=view;
-   if(view==='bus'){
-     root.innerHTML=`<div class="snow-title"><div><small>Méribus gratuito · Linha C</small><h2>Autocarros</h2></div><a href="#montanha">Pistas ↗</a></div>
+   if(view==='bus'){groupRequested=false;
+     root.innerHTML=`<div class="snow-title"><div><small>Méribus gratuito · Linha C</small><h2>Autocarros</h2></div><a href="#montanha">Pistas ›</a></div>
      <section class="bus-panel"></section>
-     <div class="snow-links"><a href="https://www.google.com/maps/dir/?api=1&destination=45.4008457,6.5700296&travelmode=walking" target="_blank" rel="noreferrer">Ir à paragem ↗</a><a href="https://www.meribel.net/informations-pratiques/navettes-meribus/" target="_blank" rel="noreferrer">Horários ↗</a><a href="${bus}" target="_blank" rel="noreferrer">Ecrã inteiro ↗</a></div>
+     <div class="snow-links"><a href="https://www.google.com/maps/dir/?api=1&destination=45.4008457,6.5700296&travelmode=walking" target="_blank" rel="noreferrer">Ir à paragem ›</a><a href="https://www.meribel.net/informations-pratiques/navettes-meribus/" target="_blank" rel="noreferrer">Horários ›</a><a href="${bus}" target="_blank" rel="noreferrer">Ecrã inteiro ›</a></div>
      <h3>Autocarros em direto</h3><p class="snow-note">Escolhe a linha C em Routes e abre Map para ver os veículos disponíveis.</p><iframe title="Localização dos autocarros Méribus em direto" src="${bus}" referrerpolicy="no-referrer"></iframe>
      <p class="snow-note">Dados do operador Hubup. Sem posição disponível, consulta os horários oficiais.</p>`;
      if(winter){
@@ -38,16 +49,16 @@ export function mountain(sb, base, person) {
      const tick=busPanel(q(".bus-panel"));timer=setInterval(tick,10000);document.onvisibilitychange=()=>{if(!document.hidden)tick()};return;
    }
    const id=session;
-   root.innerHTML=`<div class="snow-title"><div><small>Les 3 Vallées · GPS</small><h2>Montanha</h2></div><a href="#bus">Méribus ↗</a></div>
+   root.innerHTML=`<div class="snow-title"><div><small>Les 3 Vallées · GPS</small><h2>Montanha</h2></div><a href="#bus">Méribus ›</a></div>
    <div class="snow-status" role="status">A verificar a ligação…</div>
    <div id="snow-controls" hidden>
    <button id="pair" class="snow-cta">Ligar Traccar · 12 h</button>
    <div id="tracking" hidden><div class="snow-links"><button id="share"></button><button id="stop">Terminar sessão</button></div></div>
    <div id="setup" hidden>
    <p><b>1.</b> Instala o Traccar Client e deixa o serviço desligado até confirmares o servidor.</p>
-   <div class="snow-links"><a href="https://apps.apple.com/pt/app/traccar-client/id843156974" target="_blank" rel="noreferrer">iPhone ↗</a><a href="https://play.google.com/store/apps/details?id=org.traccar.client" target="_blank" rel="noreferrer">Android ↗</a></div>
+   <div class="snow-links"><a href="https://apps.apple.com/pt/app/traccar-client/id843156974" target="_blank" rel="noreferrer">iPhone ›</a><a href="https://play.google.com/store/apps/details?id=org.traccar.client" target="_blank" rel="noreferrer">Android ›</a></div>
    <p><b>2.</b> Aceita a configuração na app. Confirma que o servidor termina em <b>/meribel-track</b>.</p>
-   <a class="snow-cta" id="deep">Configurar no Traccar ↗</a>
+   <a class="snow-cta" id="deep">Configurar no Traccar ›</a>
    <details><summary>Configuração manual</summary><label>Server URL<input readonly id="url"></label><button data-copy="url">Copiar endereço</button><label>Device identifier · privado<input readonly id="code"></label><button data-copy="code">Copiar identificador</button><p>Precisão máxima · 10 s · distância 0 m · guardar sem rede.</p></details>
    <p><b>3.</b> Permite localização precisa e em segundo plano. Liga o serviço, caminha um pouco e volta aqui.</p></div>
    <p class="snow-note" id="privacy"></p></div>
@@ -56,7 +67,7 @@ export function mountain(sb, base, person) {
    <div class="snow-map"><div id="peaks"></div><button id="expandMap">Ampliar</button></div>
    <div class="run-key"><span>Verde</span><span>Azul</span><span>Vermelha</span><span>Preta</span><span>Remonte</span></div>
    <p class="snow-note" id="tilemsg">Pistas e remontes · O círculo indica a precisão do GPS. O ponto mostra a última leitura, sem o deslocar para a pista mais próxima.</p>
-   <div id="riders"></div><a href="https://www.meribel.net/informations-pratiques/ouverture-plan-pistes-3-vallees/" target="_blank" rel="noreferrer">Consultar abertura das pistas ↗</a>
+   <div id="riders"></div><a href="https://www.meribel.net/informations-pratiques/ouverture-plan-pistes-3-vallees/" target="_blank" rel="noreferrer">Consultar abertura das pistas ›</a>
    <details><summary>Dados das pistas e precisão</summary><p id="geo-state">A carregar a rede de pistas…</p><p class="snow-note">Correspondência aproximada. A carta não indica se a pista está aberta. <a href="./trois-vallees.json" target="_blank">Extrato local</a> · Data from OpenSkiData / OpenSkiMap.org, © OpenStreetMap contributors (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>), Skimap.org, Who's On First, © Mapterhorn.</p></details><section class="snow-daily"><h3>O meu dia</h3><p class="snow-note">Hora de Méribel · percurso privado</p><button id="trail" class="snow-cta">Ver resumo e percurso</button><div id="totals"></div><button id="seeTrack" hidden>Ver no mapa ↑</button></section>
    <section class="snow-board"></section><details><summary>Privacidade e dados</summary><p>Apenas tu vês o teu percurso. Se partilhares, os adultos do grupo veem a última posição recebida depois da ativação, até 5 minutos. Os pontos são apagados ao fim de 24 a 25 horas. As cartas são carregadas do OpenStreetMap e OpenSkiData.</p><div class="snow-links"><button id="renew">Gerar novo código</button><button id="erase">Apagar os meus pontos</button></div></details>`;
    const scores=leaderboard(q('.snow-board'),sb,person,me);
@@ -106,6 +117,8 @@ export function mountain(sb, base, person) {
     q('#share').textContent=data.sharing?'Ocultar do grupo':'Partilhar com o grupo';
     q('.snow-status').textContent=!data.active?'GPS desligado · Só tu podes iniciar a sessão':(data.sharing?'A partilhar':'Privado')+' · '+(mine?'Última posição às '+clock(mine.time):'À espera da primeira posição');
     q('#mypos').disabled=!mine;q('#allgps').disabled=!data.people.length;
+    q('#allgps').textContent='Grupo ('+data.people.length+')';
+    if(groupRequested){auto=false;locate()}
     layer?.clearLayers();q('#riders').replaceChildren();
     for(const p of data.people){
      const label=p.id===me?'Eu':person(p.id),age=Math.max(0,Math.floor((Date.now()-new Date(p.time).getTime())/1000)),stale=age>60;
@@ -120,7 +133,7 @@ export function mountain(sb, base, person) {
       marker.bindTooltip(tag,{permanent:true,direction:'top',offset:[0,-8]});
       marker.on('click',()=>move(pos(p),17));
      }
-     const b=document.createElement('button');b.textContent=desc+' ↗';const extra=document.createElement('span');extra.textContent=piste;extra.className='snow-note';b.append(extra);b.onclick=()=>move(pos(p),17);q('#riders').append(b);
+     const b=document.createElement('button');b.textContent=desc+' ›';const extra=document.createElement('span');extra.textContent=piste;extra.className='snow-note';b.append(extra);b.onclick=()=>move(pos(p),17);q('#riders').append(b);
     }
     if(!data.people.length)q('#riders').textContent='Sem posições recentes do grupo.';
     if(mine&&auto&&(!winter||geo&&nearby(mine.lat,mine.lon,mine.acc)))move(pos(mine));
@@ -187,10 +200,11 @@ export function mountain(sb, base, person) {
     const tileMsg=q('#tilemsg');tileMsg.textContent='Pistas por dificuldade · traçado aproximado. Confirma a abertura na estância.';
     q('#seeTrack').addEventListener('click',()=>showTab(0),true);
     q('#riders').addEventListener('click',()=>showTab(0),true);
+    openMap=()=>showTab(0);
     showTab(0);
    }
    run();timer=setInterval(()=>{if(!document.hidden)run()},12000);
    document.onvisibilitychange=()=>{if(session!==id)return;if(document.hidden){clearMap();current=null}else run()};
  }
- return {show,leave};
+ return {show,leave,locate,requestGroup};
 }
