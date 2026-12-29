@@ -3,7 +3,13 @@ const [calendar,tables,pins]=[{"2026-12-05":0,"2026-12-06":0,"2026-12-07":0,"202
 export const parisTime = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export const parisDay = (date=new Date())=>parisTime.format(date).slice(0,10);
 export const formatTime = n=>[Math.floor(n/60)%24,n%60].map(t=>String(t).padStart(2,'0')).join(':');
+// Both line C termini serve Morel and Altitude 1600 from the same Chaudanne stop.
+export const homebound='CHAUDANNE|ALTITUDE 1600';
 export function schedule(key,date=new Date()){
+ if(key===homebound){
+  const list=['ALTIPORT','RD POINT DES PISTES'].flatMap(end=>schedule('CHAUDANNE|'+end,date).list.map(d=>({...d,sign:end==='ALTIPORT'?'Altiport':'Rond-Point des Pistes'}))).sort((a,b)=>a.wait-b.wait);
+  return {list,pin:pins['CHAUDANNE|ALTIPORT'],last:list.filter(d=>!d.tomorrow).at(-1)};
+ }
  const today=parisDay(date),[hour,min]=parisTime.format(date).slice(-5).split(':').map(Number);
  const minutes=hour*60+min;
  const upcoming=[];
@@ -109,19 +115,23 @@ export function ranking(rows,day,metric){
 }
 export function busText(key,date=new Date()){
  const d=schedule(key,date).list[0];
+ if(d&&d.wait>90)return (d.tomorrow?'Amanhã · ':'')+d.time;
  return d? (d.tomorrow?'Amanhã · ':'')+d.time+' · '+(d.wait===0?'agora':d.wait>=60?Math.floor(d.wait/60)+' h '+d.wait%60+' min':d.wait+' min'):'Sem horário disponível';
 }
 const routes=[['ALTITUDE 1600','Altitude 1600'],['MOREL','Morel'],['CHAUDANNE','Chaudanne'],['ALTIPORT','Altiport']];
 const directions=[['CHAUDANNE','Chaudanne'],['ALTIPORT','Altiport'],['RD POINT DES PISTES','Rond-Point des Pistes']];
 export function busPanel(el){
  el.innerHTML=`<div class="snow-choice"><label>Paragem<select id="from"></select></label><label>Sentido<select id="to"></select></label></div>
- <div class="departure"></div><div class="bus-follow"></div><details><summary>Próximas partidas</summary><p class="full-times"></p></details>
- <p class="snow-note">Hora de Méribel · Horário previsto, sem atrasos. <a href="https://transport.data.gouv.fr/resources/82682" target="_blank" rel="noreferrer">Méribus 2026/27 ↗</a></p>`;
+ <div class="departure"></div><div class="bus-sign" hidden></div><div class="bus-follow"></div><details><summary>Próximas partidas</summary><p class="full-times"></p></details>
+ <p class="snow-note">Hora de Méribel · Horário previsto, sem atrasos. <a href="https://transport.data.gouv.fr/resources/82682" target="_blank" rel="noreferrer">Méribus 2026/27 ›</a></p>`;
  const get=s=>el.querySelector(s),from=get('#from'),to=get('#to');
  for(const [id,title] of routes)from.add(new Option(title,id));
+ from.value='CHAUDANNE';
  function tick(){
    const key=from.value+'|'+to.value,now=new Date(),{list,pin,last}=schedule(key,now);
    get('.departure').textContent=busText(key,now);
+   get('.bus-sign').hidden=!list[0]?.sign;
+   get('.bus-sign').textContent=list[0]?.sign?'Letreiro: '+list[0].sign+' · Passa por Morel e Altitude 1600.':'';
    get('.bus-follow').textContent=list.length?'A seguir  '+list.slice(1,3).map(x=>(x.tomorrow?'amanhã ':'')+x.time).join('   /   ')+(last?'   ·   Último hoje '+last.time:''):'Consulta o operador.';
    get('.full-times').textContent=list.filter(x=>!x.tomorrow).map(x=>x.time).join('   ·   ')||'Sem mais partidas hoje.';
    el.parentElement.querySelector('.snow-links a').href='https://www.google.com/maps/dir/?api=1&destination='+pin.join(',')+'&travelmode=walking';
@@ -129,7 +139,8 @@ export function busPanel(el){
  function reset(){
    const prev=to.value;
    to.replaceChildren();
-   for(const [id,title] of directions)if(pins[from.value+'|'+id])to.add(new Option(title,id,false,id===prev));
+   if(from.value==='CHAUDANNE')to.add(new Option('Altitude 1600','ALTITUDE 1600',true,true));
+   for(const [id,title] of directions)if(pins[from.value+'|'+id])to.add(new Option(title,id,false,from.value!=="CHAUDANNE"&&id===prev));
    tick();
  }
  from.onchange=reset;to.onchange=tick;reset();return tick;

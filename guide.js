@@ -182,7 +182,7 @@ async function load(){
  const started=readAt;
  return plan(await pending,new Date(),started);
 }
-const links='<a href="https://m.itinemap.com/fr/les-3-vallees" target="_blank" rel="noreferrer">Estado oficial ↗</a> · <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo ↗</a> · <a href="https://www.youtube.com/watch?v=A8hl0mqYaBw" target="_blank" rel="noreferrer">Guia ↗</a>';
+const links='<a href="https://m.itinemap.com/fr/les-3-vallees" target="_blank" rel="noreferrer">Estado oficial ›</a> · <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo ›</a> · <a href="https://www.youtube.com/watch?v=A8hl0mqYaBw" target="_blank" rel="noreferrer">Guia ›</a>';
 const heading=p=>`<small>Onde esquiar · ${p.when}</small><h3>${p.title}</h3><p>${p.advice}</p>
  <p class="gd-meta">${p.early?'Plano provisório. Confirma a abertura de manhã.':'Seleção por previsão, abertura e preparação indicadas.'} Consulta em França · ${p.stamp}. ${p.early&&!p.tomorrow?"Preparação indicada pela estância, sem data da máquina.":""}</p>`;
 const note=p=>p.tomorrow?'A preparação de amanhã ainda não está confirmada.':'O mapa indica a preparação por troço, sem data da última passagem da máquina.';
@@ -211,8 +211,8 @@ export function homeGuide(el){
   const back=p.rows.find(r=>r.key==='Hulotte');
   const expanded=el.querySelector('.gd-report')?.open;
   el.innerHTML=heading(p)+`<div class="gd-list">${[...p.picks,p.rows.find(r=>r.key==='Forêt'),back].map(r=>`
-  <a href="#montanha" data-run="${r.key}"><span>${r.name}<em>${r===back?'Regresso a Morel':r.type==='plano'?'Evitar de prancha · 1 km plano':[r.grade,r.grooming,r.weather].filter(Boolean).join(' · ')}</em></span><span><b>${mark(r)}</b><br>${r.status} ↗</span></a>`).join('')}</div>
-  ${report(p)}${method}<div class="gd-meta"><a href="#bus">Linha C para Morel ↗</a> · ${links}</div>`;
+  <a href="#montanha" data-run="${r.key}"><span>${r.name}<em>${r===back?'Regresso a Morel':r.type==='plano'?'Evitar de prancha · 1 km plano':[r.grade,r.grooming,r.weather].filter(Boolean).join(' · ')}</em></span><span><b>${mark(r)}</b><br>${r.status} ›</span></a>`).join('')}</div>
+  ${report(p)}${method}<div class="gd-meta"><a href="#bus">Linha C para Morel ›</a> · ${links}</div>`;
   if(winter){
    const list=el.querySelector('.gd-list');
    list.replaceChildren();
@@ -222,7 +222,7 @@ export function homeGuide(el){
    if(p.picks.length)el.querySelector('p').remove();
    for(const r of p.picks){
     const a=document.createElement('a');a.href='#montanha';a.dataset.run=r.key;
-    a.innerHTML=`<span>${r.name}<em>${r.area} · ${r.grade} · ${r.grooming}</em></span><span><b>${mark(r)}</b> ↗</span>`;
+    a.innerHTML=`<span>${r.name}<em>${r.area} · ${r.grade} · ${r.grooming}</em></span><span><b>${mark(r)}</b></span>`;
     list.append(a);
    }
    const extra=document.createElement('details');
@@ -242,7 +242,7 @@ export function homeGuide(el){
   function show(){
    panel.querySelectorAll('button[data-grade]').forEach(b=>b.setAttribute('aria-pressed',grade===b.dataset.grade));
    const rows=p.rows.filter(r=>(grade==='Todas'||r.grade===(grade==='Azuis'?'Azul':grade.slice(0,-1)))&&match(r,term)).sort(rank);
-   out.innerHTML=rows.slice(0,depth).map(r=>`<a href="#montanha" data-run="${r.key}"><span>${r.name}<em>${r.area} · ${r.grade} · ${r.grooming}</em></span><span><b>${mark(r)}</b><br>${r.status} ↗</span></a>`).join('')||'Sem resultados.';
+   out.innerHTML=rows.slice(0,depth).map(r=>`<a href="#montanha" data-run="${r.key}"><span>${r.name}<em>${r.area} · ${r.grade} · ${r.grooming}</em></span><span><b>${mark(r)}</b><br>${r.status} ›</span></a>`).join('')||'Sem resultados.';
    if(rows.length>depth){
     const more=document.createElement('button');more.textContent='Ver mais · '+depth+' de '+rows.length;
     more.onclick=()=>{depth+=30;show()};out.append(more);
