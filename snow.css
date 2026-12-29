@@ -98,3 +98,20 @@ body:has(.expanded){overflow:hidden}
 
 #app .snow-board h3,#app .snow-daily h3,#app #v-montanha>h3,#app .block h3{letter-spacing:-.032em;text-transform:none}
 #app .snow-note{overflow-wrap:anywhere}
+
+/* Shared home and map briefing */
+#app .gd{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:15px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.4}
+#app .gd small{color:var(--accent);font:600 11px/1.3 var(--sans);text-transform:uppercase;letter-spacing:.13em}
+#app .gd h3{margin:0;font:500 clamp(27px,5vw,40px)/1.06 var(--display);letter-spacing:-.04em;text-transform:none}
+#app .gd p{margin:0}
+#app .gd-meta,#app .gd em{font:400 13px/1.45 var(--sans);color:var(--grey)}
+.gd-meta a{text-decoration:underline;text-underline-offset:3px;display:inline-block;padding:6px 0}
+.gd-list a{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:56px;padding:10px 0;border-top:1px solid var(--line)}
+.gd-list em{display:block}
+.gd-list span:last-child{font-size:13px;color:var(--accent);max-width:38%;text-align:right;flex-shrink:0}
+.gd-modes{display:flex;flex-wrap:wrap;gap:0 12px}
+#app .gd-modes button{min-height:44px;font:500 14px var(--sans);border-bottom:2px solid transparent;padding:0}
+#app .gd-modes button[aria-pressed=true]{border-color:currentColor}
+.gd-modes button:nth-child(1){color:#146654}.gd-modes button:nth-child(2){color:#974613}.gd-modes button:nth-child(3){color:#704686}
+#app .gd select{display:block;width:100%;min-width:0;scroll-margin-top:100px;border-radius:6px;background:var(--card);border:1px solid var(--line-2);color:var(--ink);height:46px;padding:0 10px;font-size:16px}
+.gd-info{font-size:14px}
