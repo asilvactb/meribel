@@ -183,3 +183,33 @@ body{line-height:1.45}
 #peaks .leaflet-popup-close-button{font-size:22px;width:32px;height:32px}
 #app #v-montanha .snow-map.expanded:has(.leaflet-popup) #expandMap{visibility:visible;top:auto;bottom:calc(22px + env(safe-area-inset-bottom))}
 #app .gd .gd-report p.gd-meta{padding-block:8px}
+
+/* Cover and persistent map access */
+.edition-cover{
+ display:flex;flex-direction:column;align-items:center;text-align:center;isolation:isolate;
+ background:linear-gradient(180deg,#0e203866,transparent 45%,transparent 60%,#0d1b32a6),url('https://images.unsplash.com/photo-1551036359-aaa8fdf6314b?auto=format&fit=crop&w=1600&q=93') center 53%/cover,#445673;
+ color:#fff;height:clamp(470px,72svh,800px);padding:clamp(44px,7svh,78px) 24px 24px
+}
+.edition-cover small,.edition-cover footer{font:500 11px/1.3 var(--sans);text-transform:uppercase;letter-spacing:.21em}
+.edition-cover h1{font:400 clamp(70px,21vw,108px)/1 Georgia,'Times New Roman',serif;letter-spacing:-.075em;margin:12px 0 15px -.05em}
+.edition-cover p{font:400 16px/1.2 var(--sans);letter-spacing:.035em}
+.edition-cover footer{display:flex;width:100%;margin-top:auto;justify-content:space-between;font-size:10px;letter-spacing:.13em}
+#app .snow-front .snow-bus{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;padding:24px 0}
+#app .return-route small{font-size:10px;text-transform:uppercase;letter-spacing:.15em;font-weight:600;color:var(--grey)}
+#app .snow-bus .return-route p{font-size:clamp(15px,4.35vw,19px);font-weight:500;letter-spacing:-.035em;color:var(--ink);line-height:1.28;margin:2px 0}
+#app .return-route span,#app .return-clock small{font-size:13px;color:var(--grey)}
+#app .return-clock{align-items:flex-end;justify-content:center;text-align:right;font-variant-numeric:tabular-nums}
+#app .return-clock #next-bus{font-size:clamp(27px,8vw,36px);font-weight:400}
+.edition-logout{text-align:center;color:var(--grey);min-height:44px}
+#app #tabbar{grid-template-columns:1fr 1.15fr 1.45fr 1.08fr 1fr;align-items:center;padding-top:8px}
+#app #tabbar a[data-v=montanha]{border-radius:13px;background:#1a2e4a;color:white;box-shadow:none;font-weight:500;gap:3px;min-height:56px;margin-inline:4px;align-content:center}
+#app #tabbar a[data-v=montanha] svg{width:24px;height:24px}
+@media(max-width:760px){
+ body.view-resumo #app .top{display:none}
+ body.view-resumo #app main:has(#v-resumo:not([hidden])){padding-top:0}
+ .edition-cover{margin-inline:calc(-1 * var(--gut));height:calc(100svh - 215px - var(--safe-b));min-height:345px;max-height:820px;padding-top:max(42px,calc(5svh + env(safe-area-inset-top)))}
+ #app .snow-front .snow-bus{min-height:115px;padding-block:19px}
+ #app .snow-front .gd{padding-top:26px}
+}
+@media(max-width:360px){#app .return-clock small{max-width:72px;font-size:11px}#app .snow-bus .return-route p{font-size:14px}.edition-cover h1{font-size:67px}}
+@media(min-width:761px){.edition-logout{display:none}.edition-cover h1{font-size:clamp(70px,10vw,108px)}}
