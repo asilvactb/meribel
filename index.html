@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#050505">
+<meta name="theme-color" content="#faf9f5">
 <meta name="robots" content="noindex,nofollow">
 <title>Méribel 2027</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -16,6 +16,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=Inter+Tight:wght@300..600&display=swap">
 <link rel="preconnect" href="https://images.unsplash.com">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="snow.css">
 </head>
 <body>
 
@@ -67,6 +69,7 @@
   <section id="story" hidden aria-label="A viagem"></section>
 
   <main id="views">
+    <section class="view" id="v-montanha" hidden></section><section id="v-bus" hidden></section><section class="view" id="v-mais" hidden></section>
     <section class="view" id="v-resumo" hidden></section>
     <section class="view" id="v-tratar" hidden></section>
     <section class="view" id="v-despesas" hidden></section>
@@ -82,6 +85,6 @@
 <dialog id="dlg"><form method="dialog" id="dlg-body"></form></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=mountain1"></script>
 </body>
 </html>
