@@ -42,3 +42,59 @@ body:has(#app:not([hidden])){--bg:#faf9f5;--ink:#172523;--ink-2:#344541;--grey:#
  #app .sec-title{margin-top:6px}#app .sec-title h2{font-size:26px;text-transform:none}
 }
 @media(max-width:365px){.snow-links{gap:0 12px}.snow-title>span{font-size:12px}.snow-title h2{font-size:34px}}
+
+/* Winter service and ski-day summaries */
+html{scroll-padding-top:92px;scroll-padding-bottom:98px}
+#app :is(.view-head .display-s,.sec-title h2){text-transform:none;line-height:1.04;letter-spacing:-.05em}
+#app .view-head{padding-top:0;gap:8px}#app .view-head .vh-row{gap:12px}
+#app .view-head .vh-top .lbl:first-child{display:none}
+#app .view-head h2 .ln>span{transform:none;animation:none}
+#app .block{border-radius:8px;gap:12px}
+#app .block h3,.snow-board h3,.snow-daily h3,#v-montanha>h3{font:500 clamp(23px,3vw,34px)/1.14 var(--display);letter-spacing:-.046em}
+#app .snow-bus b{background:#781944;border-radius:4px}#next-bus{font-size:clamp(23px,3.8vw,38px);letter-spacing:-.04em}
+#v-montanha .snow-choice{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#v-montanha .snow-choice label{display:grid;gap:6px;min-width:0;color:var(--grey);font-size:13px}
+#v-montanha .snow-choice select{width:100%;height:50px;border-radius:6px;background-color:var(--card);color:var(--ink);padding:0 6px;font-size:16px}
+.bus-panel,.snow-board,#totals{display:grid;gap:14px}.bus-panel,.snow-board,.snow-daily{margin-block:8px;padding-block:12px 24px}
+.bus-panel .departure{font:500 clamp(36px,6.1vw,76px)/1.1 var(--display);letter-spacing:-.055em;color:#781944}
+.bus-follow{font-size:16px;line-height:1.5}.full-times{font-variant-numeric:tabular-nums;line-height:2;font-size:15px}
+.bus-panel a,.snow-note a,#seeTrack{text-decoration:underline;text-underline-offset:3px}
+#ranking>div{display:flex;justify-content:space-between;align-items:center;padding:15px 0;border-top:1px solid var(--line)}
+#ranking>div:first-child{font-size:20px;color:var(--accent)}
+.scores{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+.scores div{border-top:1px solid var(--line);padding:14px 0;font-size:14px;color:var(--grey)}
+.scores strong{display:block;color:var(--ink);font:500 clamp(24px,3.6vw,48px)/1.3 var(--display);letter-spacing:-.05em}
+#seeTrack{min-height:44px}
+#riders button{display:grid;text-align:left;gap:5px}
+#jump-day{gap:28px;border-top:1px solid var(--line)}
+#peaks .leaflet-tooltip{max-width:180px;white-space:normal}
+#app .snow-map.expanded{position:fixed;inset:0;height:100dvh;z-index:80}
+body:has(.expanded) #app .top,body:has(.expanded) #app .tabbar{display:none}
+body:has(.expanded){overflow:hidden}
+#app #v-montanha:has(.expanded){transform:none;animation:none}
+#expandMap{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:1100;min-height:44px;background:white;padding:0 13px;border:1px solid #ccc;border-radius:6px;font-weight:500;box-shadow:0 2px 6px #0001}
+#login{--accent:#f6f3eb;--on-accent:#183229;--grey:#e1e4dc;--ink:white;--ink-2:#eeeae3;overflow:auto;--display:"Helvetica Neue",Arial,sans-serif}
+#login .giant{font-weight:400;text-transform:none;letter-spacing:-.065em;line-height:1}
+#login .login-form{background:#152a28da;border:1px solid #ffffff3d;border-radius:12px}
+#login .login-select,#login .login-row{background-color:#ffffff12;border:1px solid #ffffff55;color:white}
+#login .login-select option{background:#183229}
+#login input::placeholder{color:#e1e4dc}
+#login .login-row input{color:white}
+@media(max-width:760px){
+ #app .view-head h2{font-size:clamp(38px,11vw,56px)}
+ #app .kpi:after{display:none}#app .kpi{padding-block:16px}
+ #app .block .row{min-height:50px}#app .block-head{flex-wrap:wrap}
+ #app .view-head .vh-top{display:none}
+ #app .view{gap:16px}#app #v-montanha{gap:10px}
+ #app .snow-links{justify-content:space-between}
+ #app #jump-day{justify-content:flex-start}
+ .snow-map.expanded #peaks{padding-top:env(safe-area-inset-top)}
+ #login .giant{font-size:clamp(62px,17vw,116px)}
+ #login .login-form{padding:18px}
+ #login .login-bottom{gap:16px}
+ #app .view-head p{font-size:15px}
+}
+@media(max-height:570px){#login .giant{display:none}}
+
+#app .snow-board h3,#app .snow-daily h3,#app #v-montanha>h3,#app .block h3{letter-spacing:-.032em;text-transform:none}
+#app .snow-note{overflow-wrap:anywhere}

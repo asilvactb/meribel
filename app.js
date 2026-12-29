@@ -1,4 +1,5 @@
-import {mountain} from "./mountain.js";
+import {busText} from "./alpine.js";
+import {mountain} from "./mountain.js?v=2";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
 import { SUPABASE_URL, SUPABASE_KEY, LOGINS } from "./config.js";
 import { CATS, parseQuick, balances, settle, defaultStatus, NEXT_STATUS } from "./logic.js";
@@ -294,6 +295,12 @@ async function saveQuick(box, inp) {
 }
 
 /* ================= RESUMO ================= */
+function nextBus(){
+  const el=document.getElementById("next-bus");
+  if(el&&!document.hidden&&S.view==="resumo")el.textContent=busText("ALTITUDE 1600|CHAUDANNE");
+}
+setInterval(nextBus,10000);
+document.addEventListener("visibilitychange",nextBus);
 function renderResumo() {
   const v = $("#v-resumo"), t = trip(), st = stay();
   const days = Math.round((parseYmd(t.start) - TODAY()) / 864e5);
@@ -305,9 +312,9 @@ function renderResumo() {
   const done = S.items.reduce((a, it) => a + S.people.filter(p => ["tratado", "nao"].includes(statusOf(it, p.id))).length, 0);
 
   const cover = h("div",{class:"snow-front"},
-    h("div",{class:"snow-title"},h("div",null,h("small",null,"Les 3 Vallées   /   6 – 11 jan 2027"),h("h2",null,"Méribel")),h("span",null,days>0?"Faltam "+days+" dias":days>=-5?"Dia "+(1-days):"Regresso")),
+    h("div",{class:"snow-title"},h("div",null,h("small",null,"Les 3 Vallées   /   6 – 11 jan 2027"),h("h2",null,"Méribel")),h("span",null,days===1?"Falta 1 dia":days>0?"Faltam "+days+" dias":days>=-5?"Dia "+(1-days):"Regresso")),
     h("a",{class:"snow-panorama",href:"#montanha"},h("small",null,"Morel     /     Savoie"),h("strong",null,"Mapa das pistas ↗"),h("span",null,"Localização do grupo e GPS")),
-    h("a",{class:"snow-bus",href:"#bus"},h("b",null,"C"),h("div",null,h("strong",null,"Méribus em direto"),h("p",null,"Chaudanne · Morel · Altiport")),h("span",null,"↗")),
+    h("a",{class:"snow-bus",href:"#bus"},h("b",null,"C"),h("div",null,h("p",null,"Altitude 1600 → Chaudanne"),h("strong",{id:"next-bus"},busText("ALTITUDE 1600|CHAUDANNE")),h("p",null,"Horário previsto · Ver autocarros ↗")),h("span",null,"↗")),
     h("div",{class:"snow-links"},h("a",{href:"#plano"},"Plano diário"),h("a",{href:"#viagem"},"Alojamento"),h("a",{href:"#info"},"Guia"),h("a",{href:"#mala"},"Mala")));
   const kpis = h("div", { class: "kpis" },
     kpi("Gasto pelo grupo", eurC(total), `${eurC(Math.round(total / S.people.length))} por pessoa`, "#despesas"),
