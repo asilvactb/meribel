@@ -1,8 +1,8 @@
 const winter=typeof document!=='undefined'&&document.documentElement.dataset.edition==='winter';
-import {homeGuide} from './guide.js?v=winter2';
+import {homeGuide} from './guide.js?v=return1';
 let stopGuide;
-import {busText} from "./alpine.js";
-import {mountain} from "./mountain.js?v=winter2";
+import {busText,homebound,schedule} from "./alpine.js?v=return1";
+import {mountain} from "./mountain.js?v=return1";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
 import { SUPABASE_URL, SUPABASE_KEY, LOGINS } from "./config.js";
 import { CATS, parseQuick, balances, settle, defaultStatus, NEXT_STATUS } from "./logic.js";
@@ -56,7 +56,7 @@ const ICON = {
   mala: '<rect x="4" y="7.5" width="16" height="12.5" rx="3.5"/><path d="M9 7.5V5.5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5.5v2M9 11v5M15 11v5"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/>',
 };
-const VIEWS = [["resumo", "Hoje"], ["montanha","Pistas"], ["bus","Autocarros"], ["mais","Viagem"], ["tratar", "Tratar"], ["despesas", "Despesas"], ["viagem", "Viagem"], ["plano", "Plano"], ["mala", "Mala"], ["info", "Info"]];
+const VIEWS = [["resumo", "Hoje"], ["montanha","Mapa e GPS"], ["bus","Autocarros"], ["mais","Viagem"], ["tratar", "Tratar"], ["despesas", "Despesas"], ["viagem", "Viagem"], ["plano", "Plano"], ["mala", "Mala"], ["info", "Info"]];
 const STATUS = {
   decidir: { t: "Por decidir", s: "?" },
   falta: { t: "Por tratar", s: "•" },
@@ -157,9 +157,16 @@ async function start() {
 const ski=mountain(sb,SUPABASE_URL,pname);
 const shortcuts=[["tratar","A tratar"],["viagem","Viagem e alojamento"],["plano","Plano diário"],["mala","A minha mala"],["info","Guia da estadia"]];
 function buildNav() {
-  const mk = cls => ["resumo","montanha","bus","despesas","mais"].map(key=>VIEWS.find(([k])=>k===key)).map(([k, t]) => h("a", { href: "#" + k, "data-v": k, class: cls }, svg(ICON[k]), h("span", null, t)));
+  const mk = cls => ["resumo","bus","montanha","despesas","mais"].map(key=>VIEWS.find(([k])=>k===key)).map(([k, t]) => h("a", { href: "#" + k, "data-v": k, class: cls }, svg(ICON[k]), h("span", null, t)));
   $("#nav").replaceChildren(h("i", { class: "ind" }), ...mk());
   $("#tabbar").replaceChildren(...mk());
+  for(const a of document.querySelectorAll('[data-v="montanha"]')){
+   a.onclick=e=>{
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+    if(S.view==='montanha'){e.preventDefault();ski.locate();return}
+    ski.requestGroup();
+   };
+  }
 }
 function moveInd() {
   const a = $("#nav a.on"), ind = $("#nav .ind");
@@ -366,7 +373,13 @@ async function saveQuick(box, inp) {
 /* ================= RESUMO ================= */
 function nextBus(){
   const el=document.getElementById("next-bus");
-  if(el&&!document.hidden&&S.view==="resumo")el.textContent=busText("ALTITUDE 1600|CHAUDANNE");
+  if(el&&!document.hidden&&S.view==="resumo"){
+    const now=new Date(),d=schedule(homebound,now).list[0];
+    el.textContent=d?d.time:'—';
+    document.querySelector('#bus-sign').textContent=d?'Linha C · '+d.sign:'Horário indisponível';
+    const wait=document.querySelector('#bus-wait');
+    if(wait)wait.textContent=!d?'Horários':d.tomorrow?'Amanhã':d.wait===0?'Agora':d.wait>90?'Hora local':'Daqui a '+d.wait+' min';
+  }
 }
 setInterval(nextBus,10000);
 document.addEventListener("visibilitychange",nextBus);
@@ -382,8 +395,8 @@ function renderResumo() {
 
   const cover = h("div",{class:"snow-front"},
     h("div",{class:"snow-title"},h("div",null,h("small",null,"Les 3 Vallées   /   6 – 11 jan 2027"),h("h2",null,"Méribel")),h("span",null,days===1?"Falta 1 dia":days>0?"Faltam "+days+" dias":days>=-5?"Dia "+(1-days):"Regresso")),
-    h("a",{class:"snow-panorama",href:"#montanha"},h("small",null,"Morel     /     Savoie"),h("strong",null,"Mapa das pistas ↗"),h("span",null,"Localização do grupo e GPS")),
-    h("a",{class:"snow-bus",href:"#bus"},h("b",null,"C"),h("div",null,h("p",null,"Altitude 1600 → Chaudanne"),h("strong",{id:"next-bus"},busText("ALTITUDE 1600|CHAUDANNE")),h("p",null,"Horário previsto · Ver autocarros ↗")),h("span",null,"↗")),
+    h("a",{class:"snow-panorama",href:"#montanha"},h("small",null,"Morel     /     Savoie"),h("strong",null,"Mapa das pistas ›"),h("span",null,"Localização do grupo e GPS")),
+    h("a",{class:"snow-bus",href:"#bus"},h("b",null,"C"),h("div",null,h("p",null,"Chaudanne → Altitude 1600"),h("strong",{id:"next-bus"},busText(homebound)),h("p",null,"Horário previsto · Ver autocarros ›")),h("span",null,"›")),
     h("section",{class:"gd"},"A consultar pistas e meteorologia…"),
     h("div",{class:"snow-links"},h("a",{href:"#plano"},"Plano diário"),h("a",{href:"#viagem"},"Alojamento"),h("a",{href:"#info"},"Guia"),h("a",{href:"#mala"},"Mala")));
   const kpis = h("div", { class: "kpis" },
@@ -416,14 +429,20 @@ function renderResumo() {
     const hero=cover.querySelector('.snow-panorama'),bus=cover.querySelector('.snow-bus');
     const title=cover.querySelector('.snow-title');
     const date=title.querySelector('span').textContent;
-    hero.replaceChildren(h("small",null,"6 – 11 janeiro   /   "+date),title.querySelector('h2'),h("strong",null,"Abrir mapa das pistas   ↗"));
+    const photo=h('section',{class:'edition-cover','aria-label':'Méribel, Les 3 Vallées'},
+      h('small',null,'Les 3 Vallées'),h('h1',null,'Méribel'),h('p',null,'6 — 11 janeiro 2027'),
+      h('footer',null,h('span',null,'Morel, França'),h('span',null,date)));
+    hero.replaceWith(photo);
     title.remove();
-    bus.querySelector('b').replaceChildren(svg(ICON.bus));
-    bus.querySelector('p').textContent="Linha C · Altitude 1600 → Chaudanne";
-    bus.querySelector('p:last-child').textContent="Próximo autocarro previsto";
+    bus.replaceChildren(
+     h('div',{class:'return-route'},h('small',null,'Regresso a casa'),h('p',null,'Chaudanne → Altitude 1600'),h('span',{id:'bus-sign'})),
+     h('div',{class:'return-clock'},h('strong',{id:'next-bus'}),h('small',{id:'bus-wait'}))
+    );
+    nextBus();
     const quick=cover.querySelector('.snow-links');
     const org=h("details",{class:"winter-org"},h("summary",null,"Contas e tarefas"),...Array.from(v.children).slice(1));
-    v.append(org);
+    const account=h('button',{class:'edition-logout',type:'button',onclick:()=>$('#logout').click()},pname(S.me.id)+' · Sair');
+    v.append(org,account);
     quick.before(h("h3",{class:"winter-section"},"A viagem"));
   }
   stopGuide=homeGuide(cover.querySelector(".gd"));
