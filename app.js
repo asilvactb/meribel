@@ -1,5 +1,7 @@
+import {homeGuide} from './guide.js';
+let stopGuide;
 import {busText} from "./alpine.js";
-import {mountain} from "./mountain.js?v=2";
+import {mountain} from "./mountain.js?v=3";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
 import { SUPABASE_URL, SUPABASE_KEY, LOGINS } from "./config.js";
 import { CATS, parseQuick, balances, settle, defaultStatus, NEXT_STATUS } from "./logic.js";
@@ -111,7 +113,7 @@ async function loadLogins() {
   try { const { data, error } = await sb.rpc("trip_logins"); if (!error && data?.length) logins = data; } catch {}
 }
 async function showLogin() {
-  ski.leave();
+  stopGuide?.(); ski.leave();
   await loadLogins();
   $("#app").hidden = true; $("#denied").hidden = true; $("#login").hidden = false;
   const sel = $("#login-who");
@@ -183,6 +185,7 @@ window.addEventListener("scroll", () => { heroState(); const y = scrollY, top = 
 
 function render() {
   if (!S.me) return;
+  stopGuide?.();
   if(["montanha","bus"].includes(S.view))return ski.show(S.view,S.me.id);
   ski.leave();
   if(S.view==="mais"){
@@ -315,6 +318,7 @@ function renderResumo() {
     h("div",{class:"snow-title"},h("div",null,h("small",null,"Les 3 Vallées   /   6 – 11 jan 2027"),h("h2",null,"Méribel")),h("span",null,days===1?"Falta 1 dia":days>0?"Faltam "+days+" dias":days>=-5?"Dia "+(1-days):"Regresso")),
     h("a",{class:"snow-panorama",href:"#montanha"},h("small",null,"Morel     /     Savoie"),h("strong",null,"Mapa das pistas ↗"),h("span",null,"Localização do grupo e GPS")),
     h("a",{class:"snow-bus",href:"#bus"},h("b",null,"C"),h("div",null,h("p",null,"Altitude 1600 → Chaudanne"),h("strong",{id:"next-bus"},busText("ALTITUDE 1600|CHAUDANNE")),h("p",null,"Horário previsto · Ver autocarros ↗")),h("span",null,"↗")),
+    h("section",{class:"gd"},"A consultar pistas e meteorologia…"),
     h("div",{class:"snow-links"},h("a",{href:"#plano"},"Plano diário"),h("a",{href:"#viagem"},"Alojamento"),h("a",{href:"#info"},"Guia"),h("a",{href:"#mala"},"Mala")));
   const kpis = h("div", { class: "kpis" },
     kpi("Gasto pelo grupo", eurC(total), `${eurC(Math.round(total / S.people.length))} por pessoa`, "#despesas"),
@@ -342,6 +346,7 @@ function renderResumo() {
     recent.length ? h("div", { class: "list" }, recent.map(expRow)) : empty("Ainda não há despesas."));
 
   v.replaceChildren(cover,h("div", { class: "sec-title" }, h("h2", null, "Ponto de situação"), h("span", { class: "lbl" }, cap(F.day.format(TODAY())))), quickBar(), kpis, h("div", { class: "grid-2" }, mineBlock, h("div", { class: "stack" }, todoBlock, expBlock)));
+  stopGuide=homeGuide(cover.querySelector(".gd"));
 }
 function kpi(label, value, sub, href, tone) {
   return h("a", { class: "kpi " + (tone || ""), href }, h("span", { class: "kl" }, label), h("b", { class: "kv num" }, value), h("span", { class: "ks" }, sub));
@@ -734,5 +739,5 @@ function snowIn(box, count) {
 
 /* ================= boot ================= */
 document.body.classList.add("ready");
-sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { S.me = null; ski.leave(); $("#app").hidden=true; } });
+sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { S.me = null; stopGuide?.(); ski.leave(); $("#app").hidden=true; } });
 start();
