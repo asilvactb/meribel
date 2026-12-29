@@ -1,5 +1,7 @@
+import {drawSlopes} from './pistes.js';
+const winter=typeof document!=='undefined'&&document.documentElement.dataset.edition==='winter';
 import {busPanel,buildGrid,nearby,describe,analyse,summary,leaderboard} from './alpine.js';
-import {mapGuide} from './guide.js?v=5';
+import {mapGuide} from './guide.js?v=winter2';
 let geoReady, features, stopMapGuide;
 async function ensureGeo(){
  if(!geoReady)geoReady=fetch('./trois-vallees.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{buildGrid(data);features=data}).then(()=>true).catch(()=>{geoReady=null;return false});
@@ -9,7 +11,7 @@ async function ensureGeo(){
 export function mountain(sb, base, person) {
  const bus='https://livemap.hubup.cloud/MERIBEL?embedded=true';
  const target=base+'/functions/v1/meribel-track';
- const home=[45.401376,6.569704];
+ const home=[45.3996,6.5783];
  let session=0, timer, map, layer, line, lock=false, current=null;
  const root=document.querySelector('#v-montanha');
  const q=s=>root.querySelector(s);
@@ -22,11 +24,17 @@ export function mountain(sb, base, person) {
    if(root.dataset.page===view && root.childElementCount)return;
    leave();root.dataset.page=view;
    if(view==='bus'){
-     root.innerHTML=`<div class="snow-title"><div><small>Méribus gratuito · Linha C</small><h2>Autocarros</h2></div><a href="#montanha">GPS ↗</a></div>
+     root.innerHTML=`<div class="snow-title"><div><small>Méribus gratuito · Linha C</small><h2>Autocarros</h2></div><a href="#montanha">Pistas ↗</a></div>
      <section class="bus-panel"></section>
      <div class="snow-links"><a href="https://www.google.com/maps/dir/?api=1&destination=45.4008457,6.5700296&travelmode=walking" target="_blank" rel="noreferrer">Ir à paragem ↗</a><a href="https://www.meribel.net/informations-pratiques/navettes-meribus/" target="_blank" rel="noreferrer">Horários ↗</a><a href="${bus}" target="_blank" rel="noreferrer">Ecrã inteiro ↗</a></div>
      <h3>Autocarros em direto</h3><p class="snow-note">Escolhe a linha C em Routes e abre Map para ver os veículos disponíveis.</p><iframe title="Localização dos autocarros Méribus em direto" src="${bus}" referrerpolicy="no-referrer"></iframe>
      <p class="snow-note">Dados do operador Hubup. Sem posição disponível, consulta os horários oficiais.</p>`;
+     if(winter){
+      const live=q('iframe'),caption=q('h3'),hint=caption.nextElementSibling;
+      const shell=document.createElement('details');shell.className='bus-live';
+      shell.innerHTML='<summary>Localização dos autocarros</summary>';
+      live.loading='lazy';shell.append(hint,live,root.lastElementChild);caption.remove();root.append(shell);
+     }
      const tick=busPanel(q(".bus-panel"));timer=setInterval(tick,10000);document.onvisibilitychange=()=>{if(!document.hidden)tick()};return;
    }
    const id=session;
@@ -46,15 +54,17 @@ export function mountain(sb, base, person) {
    <div class="snow-links"><button id="area">Méribel</button><button id="mypos">A minha posição</button><button id="allgps">Grupo</button></div>
    <section class="gd">A consultar pistas e meteorologia…</section>
    <div class="snow-map"><div id="peaks"></div><button id="expandMap">Ampliar</button></div>
+   <div class="run-key"><span>Verde</span><span>Azul</span><span>Vermelha</span><span>Preta</span><span>Remonte</span></div>
    <p class="snow-note" id="tilemsg">Pistas e remontes · O círculo indica a precisão do GPS. O ponto mostra a última leitura, sem o deslocar para a pista mais próxima.</p>
    <div id="riders"></div><a href="https://www.meribel.net/informations-pratiques/ouverture-plan-pistes-3-vallees/" target="_blank" rel="noreferrer">Consultar abertura das pistas ↗</a>
    <details><summary>Dados das pistas e precisão</summary><p id="geo-state">A carregar a rede de pistas…</p><p class="snow-note">Correspondência aproximada. A carta não indica se a pista está aberta. <a href="./trois-vallees.json" target="_blank">Extrato local</a> · Data from OpenSkiData / OpenSkiMap.org, © OpenStreetMap contributors (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>), Skimap.org, Who's On First, © Mapterhorn.</p></details><section class="snow-daily"><h3>O meu dia</h3><p class="snow-note">Hora de Méribel · percurso privado</p><button id="trail" class="snow-cta">Ver resumo e percurso</button><div id="totals"></div><button id="seeTrack" hidden>Ver no mapa ↑</button></section>
-   <section class="snow-board"></section><details><summary>Privacidade e dados</summary><p>Apenas tu vês o teu percurso. Se partilhares, os adultos do grupo veem a última posição recebida depois da ativação, até 5 minutos. Os pontos são apagados ao fim de 24 a 25 horas. As cartas são carregadas do OpenStreetMap e OpenSnowMap.</p><div class="snow-links"><button id="renew">Gerar novo código</button><button id="erase">Apagar os meus pontos</button></div></details>`;
+   <section class="snow-board"></section><details><summary>Privacidade e dados</summary><p>Apenas tu vês o teu percurso. Se partilhares, os adultos do grupo veem a última posição recebida depois da ativação, até 5 minutos. Os pontos são apagados ao fim de 24 a 25 horas. As cartas são carregadas do OpenStreetMap e OpenSkiData.</p><div class="snow-links"><button id="renew">Gerar novo código</button><button id="erase">Apagar os meus pontos</button></div></details>`;
    const scores=leaderboard(q('.snow-board'),sb,person,me);
    let auto=true,geo=false;
    ensureGeo().then(ok=>{
      if(session!==id)return;
      geo=ok;
+     if(ok&&map)drawSlopes(map,features);
      stopMapGuide=mapGuide(q('.gd'),map,features,()=>{auto=false});
      q('#geo-state').textContent=ok?'A posição é comparada com os eixos de pistas e remontes dos 3 Vallées. Leituras com erro superior a 30 m não recebem uma identificação.':'Sem dados locais. Atualiza a página com rede.';
      if(current)paint({...current,code:null});
@@ -70,7 +80,6 @@ export function mountain(sb, base, person) {
      L.tileLayer(url,{attribution:credit,maxNativeZoom:limit,maxZoom:18,className:cls,referrerPolicy:'origin',keepBuffer:1}).on('tileerror',()=>{if(id===session&&!failed){failed=true;q('#tilemsg').textContent='Falha parcial no mapa de '+label+'. Confirma a cobertura na carta oficial.'}}).addTo(map);
     };
     tiles('https://tile.openstreetmap.org/{z}/{x}/{y}.png','base','© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',18,'snow-base');
-    tiles('https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png','pistas','© <a href="https://www.opensnowmap.org/">OpenSnowMap</a> CC BY-SA',16,'snow-pistes');
     map.on('dragstart zoomstart',()=>{auto=false});
     layer=L.layerGroup().addTo(map);
    }
@@ -114,7 +123,7 @@ export function mountain(sb, base, person) {
      const b=document.createElement('button');b.textContent=desc+' ↗';const extra=document.createElement('span');extra.textContent=piste;extra.className='snow-note';b.append(extra);b.onclick=()=>move(pos(p),17);q('#riders').append(b);
     }
     if(!data.people.length)q('#riders').textContent='Sem posições recentes do grupo.';
-    if(mine&&auto)move(pos(mine));
+    if(mine&&auto&&(!winter||geo&&nearby(mine.lat,mine.lon,mine.acc)))move(pos(mine));
    }
    async function run(action='read'){
     if(session!==id)return;if(lock){if(action!=='read')setTimeout(()=>run(action),400);return;}
@@ -136,7 +145,7 @@ export function mountain(sb, base, person) {
     if(!geo){out.textContent='Sem cartografia. Volta a tentar com rede.';return}
     const report=analyse(points),tracks=report.tracks,clean=tracks.flat();
     if(clean.length<2){out.textContent='Ainda não há pontos precisos suficientes.';return}
-    summary(out,report,scores);q('#seeTrack').hidden=!map;q('#seeTrack').onclick=()=>q('#peaks').scrollIntoView({block:'center'});
+    summary(out,report,scores);q('#seeTrack').hidden=!map;q('#seeTrack').onclick=()=>requestAnimationFrame(()=>{map?.invalidateSize();q('#peaks').scrollIntoView({block:'center'})});
     if(map&&clean.length){line=L.polyline(tracks,{color:'#51299b',weight:4,dashArray:'6 5'}).addTo(map);map.fitBounds(line.getBounds(),{maxZoom:16,padding:[28,28]});q('#totals').scrollIntoView({block:'nearest'})}
    }
    q('#pair').onclick=()=>run('pair');
@@ -154,6 +163,32 @@ export function mountain(sb, base, person) {
     const b=document.createElement('button');b.textContent=caption+' ↓';b.onclick=()=>q(sel).scrollIntoView({block:'start'});jumps.append(b)
    }
    q('.snow-title').after(jumps);
+   if(winter){
+    const tabs=document.createElement('nav');
+    tabs.className='winter-tabs';tabs.setAttribute('aria-label','Pistas');
+    const header=q('.snow-title'),privacy=root.lastElementChild;
+    const day=[q('.snow-daily'),q('.snow-board')];
+    const gps=[q('.snow-status'),q('#snow-controls'),q('#riders'),privacy];
+    const panel=q('.gd'),area=q('#area').parentElement,canvas=q('.snow-map');
+    const original=Array.from(root.children).filter(el=>![...day,...gps,header,jumps].includes(el));
+    const buckets=[original,gps,day];
+    const showTab=i=>{
+     buckets.forEach((els,j)=>els.forEach(el=>el.hidden=i!==j));
+     Array.from(tabs.children).forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)));
+     if(i===0)requestAnimationFrame(()=>map?.invalidateSize());
+    };
+    const controls=q('#snow-controls'),wrapper=document.createElement('section');
+    controls.before(wrapper);wrapper.append(controls);gps[1]=wrapper;
+    ['Mapa','Grupo e GPS','O meu dia'].forEach((label,i)=>{
+     const button=document.createElement('button');button.textContent=label;button.onclick=()=>showTab(i);tabs.append(button);
+    });
+    header.replaceWith(tabs);jumps.remove();
+    tabs.after(canvas,q('.run-key'),area,panel);
+    const tileMsg=q('#tilemsg');tileMsg.textContent='Pistas por dificuldade · traçado aproximado. Confirma a abertura na estância.';
+    q('#seeTrack').addEventListener('click',()=>showTab(0),true);
+    q('#riders').addEventListener('click',()=>showTab(0),true);
+    showTab(0);
+   }
    run();timer=setInterval(()=>{if(!document.hidden)run()},12000);
    document.onvisibilitychange=()=>{if(session!==id)return;if(document.hidden){clearMap();current=null}else run()};
  }

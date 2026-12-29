@@ -1,3 +1,4 @@
+const winter=typeof document!=='undefined'&&document.documentElement.dataset.edition==='winter';
 import catalog from './catalog.js';
 // Fixed resort coordinates only. Personal locations never enter the guide.
 const api='https://api.itinemap.com/app/44/48/get-';
@@ -212,6 +213,31 @@ export function homeGuide(el){
   el.innerHTML=heading(p)+`<div class="gd-list">${[...p.picks,p.rows.find(r=>r.key==='Forêt'),back].map(r=>`
   <a href="#montanha" data-run="${r.key}"><span>${r.name}<em>${r===back?'Regresso a Morel':r.type==='plano'?'Evitar de prancha · 1 km plano':[r.grade,r.grooming,r.weather].filter(Boolean).join(' · ')}</em></span><span><b>${mark(r)}</b><br>${r.status} ↗</span></a>`).join('')}</div>
   ${report(p)}${method}<div class="gd-meta"><a href="#bus">Linha C para Morel ↗</a> · ${links}</div>`;
+  if(winter){
+   const list=el.querySelector('.gd-list');
+   list.replaceChildren();
+   const title=el.querySelector('h3');
+   title.textContent=p.picks.length?'Pistas do dia':p.title;
+   el.querySelector('small').textContent=p.when+' · Hora local';
+   if(p.picks.length)el.querySelector('p').remove();
+   for(const r of p.picks){
+    const a=document.createElement('a');a.href='#montanha';a.dataset.run=r.key;
+    a.innerHTML=`<span>${r.name}<em>${r.area} · ${r.grade} · ${r.grooming}</em></span><span><b>${mark(r)}</b> ↗</span>`;
+    list.append(a);
+   }
+   const extra=document.createElement('details');
+   extra.className='gd-how';
+   extra.innerHTML='<summary>Condições e regresso a Morel</summary>';
+   for(const r of [p.rows.find(r=>r.key==='Forêt'),back]){
+    const a=document.createElement('a');a.href='#montanha';a.dataset.run=r.key;
+    a.textContent=r.name+' · '+r.status+' — '+r.note;extra.append(a)
+   }
+   extra.append(el.lastElementChild);
+   el.append(extra);
+   el.querySelector('.gd-report summary').textContent='Ver todas as pistas';
+   const meta=el.querySelector('p.gd-meta');
+   meta.textContent=p.early?'Previsão provisória · confirma a abertura antes de sair.':'Atualizado a '+p.stamp;
+  }
   const panel=el.querySelector('.gd-report'),input=panel.querySelector('input'),out=panel.querySelector('.gd-ranking');
   function show(){
    panel.querySelectorAll('button[data-grade]').forEach(b=>b.setAttribute('aria-pressed',grade===b.dataset.grade));
@@ -265,9 +291,19 @@ export function mapGuide(el,map,features,manual){
   if(active&&!list.includes(active))list.push(active);
   el.innerHTML=heading(p)+`<div class="gd-modes">${['Seleção','Planos','Cuidados','Preparadas','Todas','Ocultar'].map(m=>`<button aria-pressed="${mode===m}">${m}</button>`).join('')}</div>
   ${searchBox}<select aria-label="Localizar pista"></select>
-  <div class="gd-info">${active?detail(active):list.length?list.length+' percursos destacados. Toca para ver a nota.':mode==='Ocultar'?'Destaques ocultos.':'Sem sugestões neste momento. Escolhe uma pista para consultar.'}</div>
-  <p class="gd-meta gd-scale"><b>8–10</b> · <b>5–7</b> · <b>0–4</b> · Sem nota · Ponto = início aproximado</p>
+  <div class="gd-info">${active?detail(active):list.length?list.length+' percursos destacados. Toca numa pista para consultar a nota.':mode==='Ocultar'?'Destaques ocultos.':'Sem sugestões neste momento. Escolhe uma pista para consultar.'}</div>
+  <p class="gd-meta gd-scale"><b>8–10</b> · <b>5–7</b> · <b>0–4</b> · Sem nota · Notas · ponto = início aproximado</p>
   <div class="gd-meta">${mode==='Preparadas'?'Vermelhas e pretas abertas, preparadas em todos os troços. ':''}${note(p)}<br>${links}</div>${method}`;
+  if(winter){
+   const info=el.querySelector('.gd-info');
+   const extra=document.createElement('details');
+   extra.innerHTML='<summary>Estado, fontes e critérios</summary>';
+   const modes=el.querySelector('.gd-modes'),scale=el.querySelector('.gd-scale');
+   const search=el.querySelector('input'),choose=el.querySelector('select');
+   el.prepend(search,choose,modes,info,scale);
+   while(scale.nextElementSibling)extra.append(scale.nextElementSibling);
+   el.append(extra);
+  }
   const select=el.querySelector('select'),input=el.querySelector('input');
   function options(){
    const rows=p.rows.filter(r=>match(r,term)).sort(rank);
@@ -279,11 +315,13 @@ export function mapGuide(el,map,features,manual){
   el.querySelectorAll('button').forEach(b=>b.onclick=()=>{mode=b.textContent;term=focus=highlight='';paint()});
   map?.closePopup();
   if(!map){el.querySelector('.gd-info').append(' Mapa indisponível.');return}
-  for(const r of list.sort((a,b)=>Number(a===active)-Number(b===active))){
+  const drawn=mode==='Seleção'?[...p.rows]:list;
+  for(const r of drawn.sort((a,b)=>Number(a===active)-Number(b===active))){
    const paths=features?geometry(features,r):[];
-   const color=r.score==null?'#667480':r.score>=8?'#096451':r.score>=5?'#a35009':'#942948';
-   const opts={pane:'guide',color,weight:r===active?7:4,opacity:.88,dashArray:r.flat?'7 6':null};
-   const path=paths.length?L.polyline(paths,opts).addTo(layer):null;
+   const color=r.score==null?'#667480':r.score>=8?(winter?'#234b8c':'#096451'):r.score>=5?'#a35009':'#942948';
+   if(!paths.length&&!list.includes(r))continue;
+   const opts={pane:'guide',color:'#152754',weight:r===active?11:8,opacity:r===active?.47:.19,dashArray:'2 7'};
+   const path=paths.length?L.polyline(paths,{...opts,interactive:false,opacity:(mode==='Todas'&&r!==active)||!list.includes(r)?0:opts.opacity}).addTo(layer):null;
    const target=path?L.polyline(paths,{pane:'guide',weight:15,opacity:0}).addTo(layer):
      L.circleMarker(r.start.slice(0,2),{pane:'guide',radius:r===active?10:6,color:'#fff',weight:2,fillColor:color,fillOpacity:1}).addTo(layer);
    const badge=()=>{
@@ -297,7 +335,7 @@ export function mapGuide(el,map,features,manual){
    target.on('click',e=>{
     manual();focus=r.key;term=input.value='';options();select.value=focus;
     el.querySelector('.gd-info').innerHTML=detail(r);
-    L.popup({maxWidth:235}).setLatLng(e.latlng).setContent(detail(r)).openOn(map);
+    L.popup({maxWidth:Math.min(245,map.getSize().x-65),maxHeight:Math.max(145,map.getSize().y-90)}).setLatLng(e.latlng).setContent(detail(r)).openOn(map);
    });
    if(highlight===r.key){
     highlight='';manual();

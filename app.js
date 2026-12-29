@@ -1,7 +1,8 @@
-import {homeGuide} from './guide.js?v=5';
+const winter=typeof document!=='undefined'&&document.documentElement.dataset.edition==='winter';
+import {homeGuide} from './guide.js?v=winter2';
 let stopGuide;
 import {busText} from "./alpine.js";
-import {mountain} from "./mountain.js?v=5";
+import {mountain} from "./mountain.js?v=winter2";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
 import { SUPABASE_URL, SUPABASE_KEY, LOGINS } from "./config.js";
 import { CATS, parseQuick, balances, settle, defaultStatus, NEXT_STATUS } from "./logic.js";
@@ -55,7 +56,7 @@ const ICON = {
   mala: '<rect x="4" y="7.5" width="16" height="12.5" rx="3.5"/><path d="M9 7.5V5.5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5.5v2M9 11v5M15 11v5"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/>',
 };
-const VIEWS = [["resumo", "Hoje"], ["montanha","Pistas"], ["bus","Méribus"], ["mais","Mais"], ["tratar", "Tratar"], ["despesas", "Despesas"], ["viagem", "Viagem"], ["plano", "Plano"], ["mala", "Mala"], ["info", "Info"]];
+const VIEWS = [["resumo", "Hoje"], ["montanha","Pistas"], ["bus","Autocarros"], ["mais","Viagem"], ["tratar", "Tratar"], ["despesas", "Despesas"], ["viagem", "Viagem"], ["plano", "Plano"], ["mala", "Mala"], ["info", "Info"]];
 const STATUS = {
   decidir: { t: "Por decidir", s: "?" },
   falta: { t: "Por tratar", s: "•" },
@@ -122,9 +123,9 @@ async function showLogin() {
   sel.value = logins.some(l => l.id === last) ? last : "";
   sel.onchange = () => { picked = logins.find(l => l.id === sel.value); $("#login-pass").focus(); };
   picked = logins.find(l => l.id === sel.value) || null;
-  loginMedia($(".login-media"));
+  if(!winter)loginMedia($(".login-media"));
   requestAnimationFrame(() => document.body.classList.add("ready"));
-  snow();
+  if(!winter)snow();
 }
 $("#login-form").addEventListener("submit", async e => {
   e.preventDefault();
@@ -189,10 +190,75 @@ function render() {
   if(["montanha","bus"].includes(S.view))return ski.show(S.view,S.me.id);
   ski.leave();
   if(S.view==="mais"){
-    $("#v-mais").replaceChildren(h("div",{class:"snow-title"},h("h2",null,"A viagem")),h("div",{class:"snow-menu"},shortcuts.map(([key,title])=>h("a",{href:"#"+key},title,h("span",null,"↗")))));
+    $("#v-mais").replaceChildren(h("div",{class:"snow-title"},h("h2",null,"A viagem")),h("div",{class:"snow-menu"},shortcuts.map(([key,title])=>h("a",{href:"#"+key},svg(ICON[key]),h("span",null,title),h("span",null,"›")))));
     return;
   }
   ({ resumo: renderResumo, tratar: renderTratar, despesas: renderDespesas, viagem: renderViagem, plano: renderPlano, mala: renderMala, info: renderInfo })[S.view]();
+  if(winter)organize(S.view);
+}
+
+const pages={};
+function organize(view){
+ const v=$("#v-"+view),find=s=>v.querySelector(s),all=s=>[...v.querySelectorAll(s)];
+ if(view==='resumo')return;
+ if(view!=='despesas')v.querySelector('.view-head')?.prepend(h('a',{href:'#mais',class:'winter-back'},'‹  Viagem'));
+ const switcher=(names,groups,anchor,initial=0)=>{
+  const nav=h('nav',{class:'winter-tabs','aria-label':'Secções'});
+  function pick(i){
+   pages[view]=i;
+   groups.forEach((els,j)=>els.forEach(el=>{if(el)el.hidden=i!==j}));
+   [...nav.children].forEach((btn,j)=>btn.setAttribute('aria-pressed',String(i===j)));
+  }
+  names.forEach((name,i)=>nav.append(h('button',{type:'button',onclick:()=>pick(i)},name)));
+  anchor.before(nav);pick(pages[view]??initial);
+ };
+ if(view==='despesas'){
+  const grid=find('.grid-2'),quick=find('.quick');
+  switcher(['Movimentos','Saldos e acertos'],[[quick,grid.lastElementChild],[grid.firstElementChild]],quick);
+ }else if(view==='plano'){
+  const days=all('.day');
+  switcher(days.map(el=>el.querySelector('.dn').textContent),days.map(el=>[el]),find('.days'),Math.max(0,days.findIndex(el=>el.classList.contains('today'))));
+ }else if(view==='viagem'){
+  const grid=find('.grid-2');
+  switcher(['Alojamento','Deslocações'],[[grid.firstElementChild],[grid.lastElementChild]],grid);
+ }else if(view==='tratar'){
+  const [header,legend,matrix,todos]=v.children;
+  const personPicker=h('select',{'aria-label':'Ver preparativos de'},S.people.map(p=>h('option',{value:p.id},p.name)),h('option',{value:'all'},'Tabela do grupo'));
+  personPicker.value=String(pages.who??S.me.id);
+  const individual=h('div',{class:'individual'});
+  const grid=matrix.querySelector('.matrix-wrap');
+  const paint=()=>{
+   const all=personPicker.value==='all';
+   pages.who=personPicker.value;grid.hidden=!all;individual.hidden=all;
+   if(all){individual.replaceChildren();return}
+   const pid=S.people.find(p=>String(p.id)===personPicker.value)?.id;
+   if(pid==null)return;
+   individual.replaceChildren(...S.items.map(item=>{
+    const current=statusOf(item,pid);
+    const status=h('select',{'aria-label':item.title,onchange:e=>setStatus(item,pid,e.target.value)},Object.entries(STATUS).map(([k,s])=>h('option',{value:k},s.t)));
+    status.value=current;
+    return h('div',{class:'row'},h('button',{class:'t',onclick:()=>editItem(item)},item.title),status);
+   }));
+  };
+  personPicker.onchange=paint;legend.replaceChildren(h('label',null,'Preparativos de ',personPicker));matrix.prepend(individual);paint();
+  switcher(['Preparativos','Tarefas'],[[legend,matrix],[todos]],legend);
+ }else if(view==='info'){
+  all('.grid-2 .block').forEach(el=>{
+   const title=el.querySelector('h3');if(!title)return;
+   const d=h('details',{class:'winter-fold'},h('summary',null,title.textContent));
+   title.remove();el.before(d);d.append(el);
+  });
+ }else if(view==='mala'){
+  const chips=find('.chips');chips.classList.add('scroll');
+  const items=all('.pack-group');
+  for(const group of items){
+   const heading=group.querySelector('.day-h');
+   const d=h('details',{class:'winter-fold'},h('summary',null,heading.textContent+' · '+group.querySelectorAll('.tick.on').length+'/'+group.querySelectorAll('.tick').length));
+   const key='pack-'+heading.textContent;
+   d.open=pages[key]??!!group.querySelector('.tick:not(.on)');
+   d.ontoggle=()=>{pages[key]=d.open};heading.remove();group.before(d);d.append(group);
+  }
+ }
 }
 
 /* ================= dialog ================= */
@@ -251,10 +317,10 @@ function splitLabel(e) {
 
 /* quick entry bar, shared by Resumo and Despesas */
 function quickBar() {
-  const inp = h("input", { id: "quick-in", type: "text", enterkeyhint: "go", autocomplete: "off", placeholder: "120 sherpa, 45 jantar pago pelo miguel, 300 aulas só miguel e daniel" });
+  const inp = h("input", { id: "quick-in", type: "text", enterkeyhint: "go", autocomplete: "off", placeholder: "Ex. 45 jantar" });
   const prev = h("div", { class: "qprev-wrap" });
   const form = h("form", { class: "quick-row", autocomplete: "off", onsubmit: e => { e.preventDefault(); S.quick = parseQuick(inp.value, S.people, S.me.id); if (!S.quick.length) toast("Começa por um valor, ex.: 40 supermercado"); drawQuick(prev, inp); } },
-    inp, h("button", { class: "pill sm", type: "submit" }, "Ler"));
+    inp, h("button", { class: "pill sm", type: "submit" }, "Rever"));
   drawQuick(prev, inp);
   return h("div", { class: "quick" },
     h("div", { class: "quick-label" }, h("span", null, "Nova despesa"), h("button", { type: "button", class: "link small", onclick: quickHelp }, "Como escrever")),
@@ -346,6 +412,20 @@ function renderResumo() {
     recent.length ? h("div", { class: "list" }, recent.map(expRow)) : empty("Ainda não há despesas."));
 
   v.replaceChildren(cover,h("div", { class: "sec-title" }, h("h2", null, "Ponto de situação"), h("span", { class: "lbl" }, cap(F.day.format(TODAY())))), quickBar(), kpis, h("div", { class: "grid-2" }, mineBlock, h("div", { class: "stack" }, todoBlock, expBlock)));
+  if(winter){
+    const hero=cover.querySelector('.snow-panorama'),bus=cover.querySelector('.snow-bus');
+    const title=cover.querySelector('.snow-title');
+    const date=title.querySelector('span').textContent;
+    hero.replaceChildren(h("small",null,"6 – 11 janeiro   /   "+date),title.querySelector('h2'),h("strong",null,"Abrir mapa das pistas   ↗"));
+    title.remove();
+    bus.querySelector('b').replaceChildren(svg(ICON.bus));
+    bus.querySelector('p').textContent="Linha C · Altitude 1600 → Chaudanne";
+    bus.querySelector('p:last-child').textContent="Próximo autocarro previsto";
+    const quick=cover.querySelector('.snow-links');
+    const org=h("details",{class:"winter-org"},h("summary",null,"Contas e tarefas"),...Array.from(v.children).slice(1));
+    v.append(org);
+    quick.before(h("h3",{class:"winter-section"},"A viagem"));
+  }
   stopGuide=homeGuide(cover.querySelector(".gd"));
 }
 function kpi(label, value, sub, href, tone) {
@@ -375,16 +455,16 @@ function renderTratar() {
           return h("td", { class: i === 0 ? "first" : "" }, h("button", { type: "button", class: "cell " + s, title: `${p.name}: ${STATUS[s].t}`, "aria-label": `${it.title}, ${p.name}: ${STATUS[s].t}`, onclick: () => setStatus(it, p.id, NEXT_STATUS[s]) }, STATUS[s].s));
         })));
     })));
-  const addIn = h("input", { placeholder: "Adicionar coisa a tratar (ex.: Seguro de viagem)" });
+  const addIn = h("input", { placeholder: "Novo preparativo" });
   const addForm = h("form", { class: "add-row", onsubmit: async e => { e.preventDefault(); const t = addIn.value.trim(); if (!t) return; if (await run(sb.from("trip_items").insert({ title: t, sort: S.items.length + 1, optional: true }))) { addIn.value = ""; await load("items"); render(); } } }, addIn, h("button", { class: "pill sm", type: "submit" }, "Adicionar"));
 
-  const todoIn = h("input", { placeholder: "Nova tarefa do grupo (ex.: Reservar mesa na Folie Douce)" });
+  const todoIn = h("input", { placeholder: "Nova tarefa" });
   const todoOwner = h("select", { "aria-label": "Responsável" }, peopleOpts("Ninguém").filter(([id]) => !id || person(id).adult).map(([v, t]) => h("option", { value: v }, t.split(" ")[0])));
   const todoForm = h("form", { class: "add-row", onsubmit: async e => { e.preventDefault(); const t = todoIn.value.trim(); if (!t) return; if (await run(sb.from("trip_todos").insert({ title: t, owner: todoOwner.value || null }))) { todoIn.value = ""; await load("todos"); render(); } } }, todoIn, todoOwner, h("button", { class: "pill sm", type: "submit" }, "Adicionar"));
   const open = S.todos.filter(x => !x.done), closed = S.todos.filter(x => x.done);
 
   v.replaceChildren(
-    head("Coisas a tratar", "Toca numa célula para mudar o estado. A maioria trata-se em grupo: usa “Marcar tratado” quando estiver feito para todos."),
+    head("A tratar", "Toca no estado de cada pessoa para o alterar."),
     legend,
     h("div", { class: "block flush" }, h("div", { class: "matrix-wrap" }, table), addForm),
     h("div", { class: "block" }, h("div", { class: "block-head" }, h("h3", null, "Tarefas do grupo"), h("span", { class: "muted small" }, `${open.length} abertas`)),
@@ -486,7 +566,7 @@ function renderDespesas() {
         h("b", { class: "num" }, eur.format(t.amount)),
         h("button", { class: "link small danger", type: "button", onclick: async () => { if (await run(sb.from("trip_transfers").delete().eq("id", t.id), "Acerto apagado")) { await load("transfers"); render(); } } }, "Anular"))))) : null);
 
-  v.replaceChildren(head("Despesas", "Tudo o que se paga em conjunto. Os saldos são por família."), quickBar(),
+  v.replaceChildren(head("Despesas", "Os saldos são calculados por família."), quickBar(),
     h("div", { class: "grid-2" }, h("div", { class: "stack" }, balBlock, settleBlock, catBlock, weights), listBlock));
 }
 function expRow(e) {
@@ -546,7 +626,7 @@ function renderViagem() {
   // who is not covered by any travel entry yet
   const covered = new Set(S.travel.flatMap(t => t.who));
   const missing = S.people.filter(p => !covered.has(p.id));
-  v.replaceChildren(head("Viagem", "Alojamento e como cada um chega e volta."),
+  v.replaceChildren(head("Estadia", "Morel · Méribel"),
     h("div", { class: "grid-2" }, h("div", { class: "stack" }, stayBlock, guestGuide()), h("div", { class: "stack" }, travelBlock,
       S.travel.length && missing.length ? h("p", { class: "muted small pad" }, "Ainda sem viagem: " + missing.map(p => p.name.split(" ")[0]).join(", ")) : null)));
 }
@@ -610,7 +690,7 @@ function renderPlano() {
       items.length ? h("div", { class: "list" }, items.map(p => h("button", { type: "button", class: "row plan", onclick: () => editPlan(p) }, h("span", { class: "slot" }, SLOTS[p.slot]), h("span", { class: "t" }, p.title, p.note ? h("span", { class: "muted small" }, p.note) : null)))) : null,
       h("form", { class: "add-row sm", onsubmit: async e => { e.preventDefault(); const x = inp.value.trim(); if (!x) return; if (await run(sb.from("trip_plan").insert({ date: k, slot: slot.value, title: x }))) { inp.value = ""; await load("plan"); render(); } } }, inp, slot, h("button", { class: "icon-btn", type: "submit", "aria-label": "Adicionar" }, "+")));
   });
-  v.replaceChildren(head("Plano", "Dia a dia. Pistas, jantares, après-ski."), h("div", { class: "days" }, cards));
+  v.replaceChildren(head("Janeiro", "Escolhe um dia para ver ou adicionar planos."), h("div", { class: "days" }, cards));
 }
 function editPlan(p) {
   openForm("Plano", [
@@ -640,7 +720,7 @@ function renderMala() {
   const scope = h("select", { "aria-label": "Para quem" }, h("option", { value: "me" }, who.id === S.me.id ? "Só para mim" : `Só para ${who.name.split(" ")[0]}`), h("option", { value: "all" }, "Para todos"));
   scope.onchange = () => { inp.placeholder = scope.value === "all" ? "Adicionar à lista de todos" : `Adicionar ${toWho}`; };
   v.replaceChildren(
-    head("Mala", "Há uma lista base para todos e cada um junta as suas coisas. Os pais podem tratar da mala dos filhos."),
+    head("Mala", "Escolhe a pessoa e marca o que já está pronto."),
     h("div", { class: "chips" }, mine.map(pickBtn), h("span", { class: "sep" }), others.map(pickBtn)),
     h("div", { class: "block" },
       h("div", { class: "block-head" }, h("h3", null, who.id === S.me.id ? "A tua mala" : `Mala de ${who.name.split(" ")[0]}`), h("span", { class: "muted small num" }, `${n}/${items.length}`)),
@@ -690,8 +770,8 @@ function renderInfo() {
   const facts = rows => h("dl", { class: "facts" }, rows.map(([k, val]) => [h("dt", null, k), h("dd", null, val)]));
   const a = (href, t) => h("a", { class: "link", href, target: "_blank", rel: "noopener" }, t);
   v.replaceChildren(
-    head("Info útil", "Guia da agência e referências de viagem."),
-    guestGuide(),
+    head("Guia", "Estadia e informações da estância."),
+    guestGuide() || document.createDocumentFragment(),
     h("p", { class: "muted small" }, "Valores indicativos da época 2026/27, recolhidos em outubro de 2026. Confirmar antes de comprar."),
     h("div", { class: "grid-2" },
       card("Forfait",

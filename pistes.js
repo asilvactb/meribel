@@ -1,0 +1,58 @@
+// Local OpenSkiData geometry. Draw independently of raster tile availability.
+const colors={novice:'#168052',easy:'#075ecc',intermediate:'#d32739',advanced:'#191b27',expert:'#191b27'};
+export function drawSlopes(map,data){
+ const L=window.L;
+ const pane=map.createPane('resort');
+ pane.style.zIndex=350;
+ const renderer=L.canvas({pane:'resort',padding:.35}).addTo(map);
+ const labels=L.layerGroup().addTo(map);
+ const decoded=[];
+ for(const [name,grade,points] of data){
+  if(grade!=='lift'&&!colors[grade])continue;
+  const path=[];
+  let x=0,y=0;
+  for(let i=0;i<points.length;i+=2){
+   y+=points[i];x+=points[i+1];path.push([y/1e5,x/1e5]);
+  }
+  decoded.push({name,grade,path,bounds:L.latLngBounds(path),lift:grade==='lift'});
+ }
+ const strokes=[];
+ function line(d,color,width,dashArray){
+  const stroke=L.polyline(d.path,{renderer,pane:'resort',interactive:false,weight:width,color,opacity:1,dashArray,smoothFactor:.6}).addTo(map);
+  strokes.push([stroke,width]);
+ }
+ for(const d of decoded)if(!d.lift)line(d,'#fff',6);
+ for(const d of decoded)if(!d.lift)line(d,colors[d.grade],3.4);
+ for(const d of decoded)if(d.lift)line(d,'#535866',1.45,'5 5');
+ let previous=0;
+ function refresh(){
+  labels.clearLayers();
+  const z=map.getZoom(),size=map.getSize();
+  if(previous!==z){
+   previous=z;
+   const factor=z<12?.36:z===12?.55:z===13?.78:z>15?1.5:1;
+   for(const [stroke,width] of strokes)stroke.setStyle({weight:width*factor});
+  }
+  if(z<12||!size.x)return;
+  const used=[],seen=new Set(),bounds=map.getBounds();
+  const visible=decoded.filter(d=>d.name&&bounds.intersects(d.bounds));
+  visible.sort((a,b)=>a.lift-b.lift||b.path.length-a.path.length);
+  for(const d of visible){
+   if(seen.has(d.name)||d.lift&&z<15)continue;
+   const width=d.name.length*6.5+14;
+   const pts=d.path.map(pt=>map.latLngToContainerPoint(pt)).filter(pt=>pt.x>width/2+6&&pt.x<size.x-width/2-6&&pt.y>32&&pt.y<size.y-32);
+   if(!pts.length)continue;
+   for(const fraction of [.5,.2,.8]){
+    const pt=pts[Math.floor(pts.length*fraction)];
+    if(used.some(p=>Math.abs(p.y-pt.y)<(z<14?52:33)&&Math.abs(p.x-pt.x)<(width+p.width)/2+12))continue;
+    const tag=document.createElement('span');
+    tag.textContent=d.name;tag.style.color=colors[d.grade]||'#575968';
+    const icon=L.divIcon({html:tag,className:'run-name',iconSize:[width,20],iconAnchor:[width/2,10]});
+    L.marker(map.containerPointToLatLng(pt),{icon,interactive:false,keyboard:false,pane:'resort'}).addTo(labels);
+    used.push({x:pt.x,y:pt.y,width});seen.add(d.name);break;
+   }
+  }
+ }
+ map.on('moveend resize',refresh);refresh();
+ map.attributionControl.addAttribution('<a href="https://openskimap.org/">OpenSkiData</a>');
+}
