@@ -1,5 +1,5 @@
 import {busPanel,buildGrid,nearby,describe,analyse,summary,leaderboard} from './alpine.js';
-import {mapGuide} from './guide.js';
+import {mapGuide} from './guide.js?v=4';
 let geoReady, features, stopMapGuide;
 async function ensureGeo(){
  if(!geoReady)geoReady=fetch('./trois-vallees.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{buildGrid(data);features=data}).then(()=>true).catch(()=>{geoReady=null;return false});
