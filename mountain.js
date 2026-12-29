@@ -1,7 +1,8 @@
 import {busPanel,buildGrid,nearby,describe,analyse,summary,leaderboard} from './alpine.js';
-let geoReady;
+import {mapGuide} from './guide.js';
+let geoReady, features, stopMapGuide;
 async function ensureGeo(){
- if(!geoReady)geoReady=fetch('./trois-vallees.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(buildGrid).then(()=>true).catch(()=>{geoReady=null;return false});
+ if(!geoReady)geoReady=fetch('./trois-vallees.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{buildGrid(data);features=data}).then(()=>true).catch(()=>{geoReady=null;return false});
  return geoReady;
 }
 // All GPS reads require a signed-in trip member. The pairing secret stays in memory.
@@ -14,7 +15,7 @@ export function mountain(sb, base, person) {
  const q=s=>root.querySelector(s);
  const clock=t=>new Date(t).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'});
  function leave(){
-   ++session;clearInterval(timer);document.onvisibilitychange=null;map?.remove();map=layer=line=current=null;lock=false;
+   stopMapGuide?.();++session;clearInterval(timer);document.onvisibilitychange=null;map?.remove();map=layer=line=current=null;lock=false;
    root.replaceChildren();
  }
  function show(view,me){
@@ -43,6 +44,7 @@ export function mountain(sb, base, person) {
    <p><b>3.</b> Permite localização precisa e em segundo plano. Liga o serviço, caminha um pouco e volta aqui.</p></div>
    <p class="snow-note" id="privacy"></p></div>
    <div class="snow-links"><button id="area">Méribel</button><button id="mypos">A minha posição</button><button id="allgps">Grupo</button></div>
+   <section class="gd">A consultar pistas e meteorologia…</section>
    <div class="snow-map"><div id="peaks"></div><button id="expandMap">Ampliar</button></div>
    <p class="snow-note" id="tilemsg">Pistas e remontes · O círculo indica a precisão do GPS. O ponto mostra a última leitura, sem o deslocar para a pista mais próxima.</p>
    <div id="riders"></div><a href="https://www.meribel.net/informations-pratiques/ouverture-plan-pistes-3-vallees/" target="_blank" rel="noreferrer">Consultar abertura das pistas ↗</a>
@@ -53,6 +55,7 @@ export function mountain(sb, base, person) {
    ensureGeo().then(ok=>{
      if(session!==id)return;
      geo=ok;
+     stopMapGuide=mapGuide(q('.gd'),map,features,()=>{auto=false});
      q('#geo-state').textContent=ok?'A posição é comparada com os eixos de pistas e remontes dos 3 Vallées. Leituras com erro superior a 30 m não recebem uma identificação.':'Sem dados locais. Atualiza a página com rede.';
      if(current)paint({...current,code:null});
    });
