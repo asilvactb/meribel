@@ -1,3 +1,4 @@
+import {mountain} from "./mountain.js";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
 import { SUPABASE_URL, SUPABASE_KEY, LOGINS } from "./config.js";
 import { CATS, parseQuick, balances, settle, defaultStatus, NEXT_STATUS } from "./logic.js";
@@ -40,6 +41,9 @@ function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.ad
 async function run(p, okMsg) { const { error } = await p; if (error) { toast("Não foi possível guardar: " + error.message); return false; } if (okMsg) toast(okMsg); return true; }
 
 const ICON = {
+  montanha:'<circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/><circle cx="12" cy="12" r="1"/>',
+  bus:'<rect x="4" y="3" width="16" height="16" rx="4"/><path d="M4 12h16M8 16h1m6 0h1M7 19v2m10-2v2"/>',
+  mais:'<path d="M3 7h18M3 12h18M3 17h18"/>',
   resumo: '<path d="m2.5 19 6.5-11 3.5 5.5 2.5-3.5 6.5 9z"/>',
   tratar: '<rect x="4" y="4" width="16" height="16" rx="5"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/>',
   despesas: '<rect x="3" y="6" width="18" height="13" rx="4"/><path d="M3 10h18"/><circle cx="16.5" cy="14.5" r="1.3"/>',
@@ -48,7 +52,7 @@ const ICON = {
   mala: '<rect x="4" y="7.5" width="16" height="12.5" rx="3.5"/><path d="M9 7.5V5.5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5.5v2M9 11v5M15 11v5"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/>',
 };
-const VIEWS = [["resumo", "Resumo"], ["tratar", "Tratar"], ["despesas", "Despesas"], ["viagem", "Viagem"], ["plano", "Plano"], ["mala", "Mala"], ["info", "Info"]];
+const VIEWS = [["resumo", "Hoje"], ["montanha","Pistas"], ["bus","Méribus"], ["mais","Mais"], ["tratar", "Tratar"], ["despesas", "Despesas"], ["viagem", "Viagem"], ["plano", "Plano"], ["mala", "Mala"], ["info", "Info"]];
 const STATUS = {
   decidir: { t: "Por decidir", s: "?" },
   falta: { t: "Por tratar", s: "•" },
@@ -106,6 +110,7 @@ async function loadLogins() {
   try { const { data, error } = await sb.rpc("trip_logins"); if (!error && data?.length) logins = data; } catch {}
 }
 async function showLogin() {
+  ski.leave();
   await loadLogins();
   $("#app").hidden = true; $("#denied").hidden = true; $("#login").hidden = false;
   const sel = $("#login-who");
@@ -145,13 +150,15 @@ async function start() {
 }
 
 /* ================= nav ================= */
+const ski=mountain(sb,SUPABASE_URL,pname);
+const shortcuts=[["tratar","A tratar"],["viagem","Viagem e alojamento"],["plano","Plano diário"],["mala","A minha mala"],["info","Guia da estadia"]];
 function buildNav() {
-  const mk = cls => VIEWS.map(([k, t]) => h("a", { href: "#" + k, "data-v": k, class: cls }, svg(ICON[k]), h("span", null, t)));
+  const mk = cls => ["resumo","montanha","bus","despesas","mais"].map(key=>VIEWS.find(([k])=>k===key)).map(([k, t]) => h("a", { href: "#" + k, "data-v": k, class: cls }, svg(ICON[k]), h("span", null, t)));
   $("#nav").replaceChildren(h("i", { class: "ind" }), ...mk());
   $("#tabbar").replaceChildren(...mk());
 }
 function moveInd() {
-  const a = $(`#nav a[data-v="${S.view}"]`), ind = $("#nav .ind");
+  const a = $("#nav a.on"), ind = $("#nav .ind");
   if (!a || !ind) return;
   ind.style.width = a.offsetWidth + "px"; ind.style.height = a.offsetHeight + "px";
   ind.style.transform = `translate(${a.offsetLeft}px, ${a.offsetTop}px)`;
@@ -160,11 +167,11 @@ function route() {
   const v = location.hash.slice(1);
   S.view = VIEWS.some(([k]) => k === v) ? v : "resumo";
   VIEWS.forEach(([k]) => { $("#v-" + k).hidden = k !== S.view; });
-  $("#hero").hidden = S.view !== "resumo";
-  $("#story").hidden = S.view !== "resumo";
-  progress(S.view === "resumo");
+  $("#hero").hidden = true;
+  $("#story").hidden = true;
+  $("#v-montanha").hidden = !["montanha","bus"].includes(S.view);
   document.body.classList.toggle("view-resumo", S.view === "resumo");
-  document.querySelectorAll("#nav a, #tabbar a").forEach(a => a.classList.toggle("on", a.dataset.v === S.view));
+  document.querySelectorAll("#nav a, #tabbar a").forEach(a => a.classList.toggle("on", a.dataset.v === (shortcuts.some(([k])=>k===S.view)?"mais":S.view)));
   render(); moveInd(); window.scrollTo({ top: 0 }); heroState();
 }
 window.addEventListener("hashchange", route);
@@ -175,6 +182,12 @@ window.addEventListener("scroll", () => { heroState(); const y = scrollY, top = 
 
 function render() {
   if (!S.me) return;
+  if(["montanha","bus"].includes(S.view))return ski.show(S.view,S.me.id);
+  ski.leave();
+  if(S.view==="mais"){
+    $("#v-mais").replaceChildren(h("div",{class:"snow-title"},h("h2",null,"A viagem")),h("div",{class:"snow-menu"},shortcuts.map(([key,title])=>h("a",{href:"#"+key},title,h("span",null,"↗")))));
+    return;
+  }
   ({ resumo: renderResumo, tratar: renderTratar, despesas: renderDespesas, viagem: renderViagem, plano: renderPlano, mala: renderMala, info: renderInfo })[S.view]();
 }
 
@@ -291,10 +304,11 @@ function renderResumo() {
   const cells = S.items.length * S.people.length || 1;
   const done = S.items.reduce((a, it) => a + S.people.filter(p => ["tratado", "nao"].includes(statusOf(it, p.id))).length, 0);
 
-  buildHero($("#hero"), { start: parseYmd(t.start), end: addDays(parseYmd(t.end), 1), people: S.people.length, families: S.families.length, onScrollDown: () => window.scrollTo({ top: innerHeight - 70, behavior: "smooth" }) });
-  buildStory($("#story"), { people: S.people.length, families: S.families.length });
-  setHeroSub($("#hero"), st.name ? `${st.name}${st.address ? " · " + st.address : ""}` : `Alojamento por fechar · ${pending} coisas por tratar`);
-
+  const cover = h("div",{class:"snow-front"},
+    h("div",{class:"snow-title"},h("div",null,h("small",null,"Les 3 Vallées   /   6 – 11 jan 2027"),h("h2",null,"Méribel")),h("span",null,days>0?"Faltam "+days+" dias":days>=-5?"Dia "+(1-days):"Regresso")),
+    h("a",{class:"snow-panorama",href:"#montanha"},h("small",null,"Morel     /     Savoie"),h("strong",null,"Mapa das pistas ↗"),h("span",null,"Localização do grupo e GPS")),
+    h("a",{class:"snow-bus",href:"#bus"},h("b",null,"C"),h("div",null,h("strong",null,"Méribus em direto"),h("p",null,"Chaudanne · Morel · Altiport")),h("span",null,"↗")),
+    h("div",{class:"snow-links"},h("a",{href:"#plano"},"Plano diário"),h("a",{href:"#viagem"},"Alojamento"),h("a",{href:"#info"},"Guia"),h("a",{href:"#mala"},"Mala")));
   const kpis = h("div", { class: "kpis" },
     kpi("Gasto pelo grupo", eurC(total), `${eurC(Math.round(total / S.people.length))} por pessoa`, "#despesas"),
     kpi(S.me.family_id === S.me.id && famMembers(S.me.family_id).length > 1 ? "Saldo da tua família" : "O teu saldo", (myBal > 0 ? "+" : "") + eurC(myBal), myBal > 0 ? "o grupo deve-te" : myBal < 0 ? "deves ao grupo" : "tudo certo", "#despesas", myBal > 0 ? "good" : myBal < 0 ? "bad" : ""),
@@ -320,7 +334,7 @@ function renderResumo() {
     h("div", { class: "block-head" }, h("h3", null, "Últimas despesas"), h("a", { href: "#despesas", class: "link small" }, "Ver saldos")),
     recent.length ? h("div", { class: "list" }, recent.map(expRow)) : empty("Ainda não há despesas."));
 
-  v.replaceChildren(h("div", { class: "sec-title" }, h("h2", null, "Ponto de situação"), h("span", { class: "lbl" }, cap(F.day.format(TODAY())))), quickBar(), kpis, h("div", { class: "grid-2" }, mineBlock, h("div", { class: "stack" }, todoBlock, expBlock)));
+  v.replaceChildren(cover,h("div", { class: "sec-title" }, h("h2", null, "Ponto de situação"), h("span", { class: "lbl" }, cap(F.day.format(TODAY())))), quickBar(), kpis, h("div", { class: "grid-2" }, mineBlock, h("div", { class: "stack" }, todoBlock, expBlock)));
 }
 function kpi(label, value, sub, href, tone) {
   return h("a", { class: "kpi " + (tone || ""), href }, h("span", { class: "kl" }, label), h("b", { class: "kv num" }, value), h("span", { class: "ks" }, sub));
@@ -493,7 +507,8 @@ async function markPaid(p) {
 /* ================= VIAGEM ================= */
 function renderViagem() {
   const v = $("#v-viagem"), st = stay();
-  const maps = st.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(st.address)}` : null;
+  const pin = S.settings.guest_guide?.[0]?.links?.[0]?.[1];
+  const maps = typeof pin === "string" && pin.startsWith("https://maps.app.goo.gl/") ? pin : st.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(st.address)}` : null;
   const stayBlock = h("div", { class: "block stay" },
     h("div", { class: "block-head" }, h("h3", null, "Alojamento"), h("button", { class: "link small", type: "button", onclick: editStay }, st.name ? "Editar" : "Adicionar")),
     st.name ? h("div", { class: "stay-in" },
@@ -505,7 +520,7 @@ function renderViagem() {
         st.price ? [h("dt", null, "Preço"), h("dd", { class: "num" }, st.price)] : null,
         st.rooms ? [h("dt", null, "Quartos"), h("dd", { style: "white-space:pre-line" }, st.rooms)] : null,
         st.link ? [h("dt", null, "Reserva"), h("dd", null, h("a", { class: "link", href: st.link, target: "_blank", rel: "noopener" }, "Abrir"))] : null,
-        st.notes ? [h("dt", null, "Notas"), h("dd", { style: "white-space:pre-line" }, st.notes)] : null)) : empty("Ainda por fechar. Quando estiver reservado, mete aqui a morada, horários e a distribuição dos quartos."));
+        st.notes ? [h("dt", null, "Notas"), h("dd", { style: "white-space:pre-line;overflow-wrap:anywhere" }, st.notes)] : null)) : empty("Ainda por fechar. Quando estiver reservado, mete aqui a morada, horários e a distribuição dos quartos."));
 
   const items = S.travel;
   const travelBlock = h("div", { class: "block" },
@@ -520,7 +535,7 @@ function renderViagem() {
   const covered = new Set(S.travel.flatMap(t => t.who));
   const missing = S.people.filter(p => !covered.has(p.id));
   v.replaceChildren(head("Viagem", "Alojamento e como cada um chega e volta."),
-    h("div", { class: "grid-2" }, stayBlock, h("div", { class: "stack" }, travelBlock,
+    h("div", { class: "grid-2" }, h("div", { class: "stack" }, stayBlock, guestGuide()), h("div", { class: "stack" }, travelBlock,
       S.travel.length && missing.length ? h("p", { class: "muted small pad" }, "Ainda sem viagem: " + missing.map(p => p.name.split(" ")[0]).join(", ")) : null)));
 }
 function editStay() {
@@ -528,7 +543,7 @@ function editStay() {
   openForm("Alojamento", [
     { k: "name", label: "Nome", value: st.name || "", placeholder: "Chalet …" },
     { k: "address", label: "Morada", value: st.address || "" },
-    { k: "checkin", label: "Check-in", value: st.checkin || "", placeholder: "Ter 5 jan · 16h" },
+    { k: "checkin", label: "Check-in", value: st.checkin || "", placeholder: "Qua 6 jan · 17h" },
     { k: "checkout", label: "Check-out", value: st.checkout || "", placeholder: "Seg 11 jan · 10h" },
     { k: "price", label: "Preço total", value: st.price || "" },
     { k: "rooms", label: "Quartos", type: "textarea", value: st.rooms || "" },
@@ -642,13 +657,30 @@ async function removePack(i, e) {
 }
 
 /* ================= INFO ================= */
+function guestGuide() {
+  const sections = S.settings.guest_guide;
+  if (!Array.isArray(sections) || !sections.length) return null;
+  return h("section", { class: "block", style: "margin-bottom:24px" },
+    h("h3", null, "Guia da estadia"),
+    sections.filter(s => s && typeof s.title === "string").map(s =>
+      h("details", { class: "done-list" },
+        h("summary", { style: "cursor:pointer;padding:15px 0" }, s.title),
+        h("p", { class: "small muted" }, s.body),
+        h("div", { style: "display:flex;flex-wrap:wrap;gap:4px 20px" },
+          (Array.isArray(s.links) ? s.links : [])
+            .filter(pair => Array.isArray(pair) && typeof pair[1] === "string" && /^(https:\/\/|tel:|mailto:)/i.test(pair[1]))
+            .map(([label, href]) => h("a", { class: "link small", style: "display:inline-flex;align-items:center;min-height:44px", href, target: "_blank", rel: "noopener noreferrer" }, label))))));
+}
+
 function renderInfo() {
   const v = $("#v-info");
   const card = (title, ...kids) => h("div", { class: "block" }, h("h3", null, title), ...kids);
   const facts = rows => h("dl", { class: "facts" }, rows.map(([k, val]) => [h("dt", null, k), h("dd", null, val)]));
   const a = (href, t) => h("a", { class: "link", href, target: "_blank", rel: "noopener" }, t);
   v.replaceChildren(
-    head("Info útil", "Valores indicativos da época 2026/27, recolhidos em outubro de 2026. Confirmar antes de comprar."),
+    head("Info útil", "Guia da agência e referências de viagem."),
+    guestGuide(),
+    h("p", { class: "muted small" }, "Valores indicativos da época 2026/27, recolhidos em outubro de 2026. Confirmar antes de comprar."),
     h("div", { class: "grid-2" },
       card("Forfait",
         facts([
@@ -663,12 +695,12 @@ function renderInfo() {
         h("p", { class: "small" }, a("https://www.skipassmeribelmottaret.com/en/skipass-prices-3-vallees", "Preços 3 Vallées"), " · ", a("https://www.skipassmeribelmottaret.com/en/meribel-skipass-prices", "Preços Méribel"))),
       card("Como chegar",
         facts([
-          ["Lyon (LYS)", "É onde chegamos: qua 6 jan às 17:45, volta seg 11 jan às 18:35. ≈ 2h–2h30 de estrada até Méribel. Confirmar que o transfer vai até Méribel e não só até Moûtiers."],
+          ["Lyon (LYS)", "É onde chegamos: qua 6 jan às 17:45, volta seg 11 jan às 18:35. ≈ 2h–2h30 de estrada até Méribel. Transfer de ida e volta reservado."],
           ["Genebra (GVA)", "≈ 2h15–3h de estrada. Transfer partilhado ≈ 60–85 € p.p.; privado ≈ 300–500 € por carrinha."],
           ["Chambéry", "O mais perto (≈ 1h15), mas com poucos voos."],
           ["Comboio", "Estação de Moûtiers, a 18 km. Depois autocarro (≈ 45 min) ou táxi."],
         ]),
-        h("p", { class: "small muted" }, "Para 8 pessoas com malas e uma criança, um transfer privado tende a sair parecido com lugares partilhados e é bem mais simples. Na volta, sair de Méribel por volta das 14h."),
+        h("p", { class: "small muted" }, "Consultar a hora de recolha na confirmação do transfer."),
         h("p", { class: "small" }, a("https://seemeribel.com/transfers/guide", "Guia de transfers"))),
       card("Na neve",
         facts([
@@ -694,7 +726,6 @@ function snowIn(box, count) {
 }
 
 /* ================= boot ================= */
-cursor();
-await preloader();
-sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { S.me = null; } });
+document.body.classList.add("ready");
+sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { S.me = null; ski.leave(); $("#app").hidden=true; } });
 start();

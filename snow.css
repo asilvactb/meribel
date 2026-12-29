@@ -1,0 +1,44 @@
+/* Mobile trip desk */
+body:has(#app:not([hidden])){--bg:#faf9f5;--ink:#172523;--ink-2:#344541;--grey:#53635f;--card:#fffefa;--card-2:#f0f0e9;--line:#d8dcd4;--line-2:#bfc8bf;--accent:#295448;--accent-2:#326b5b;--on-accent:white;--accent-soft:#e0eae4;--good:#2b654a;--warn:#875911;--bad:#983f4c;--r:8px;--display:"Helvetica Neue",Arial,sans-serif;--sans:"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink)}
+#app .top,#app .top.scrolled{background:#faf9f5f5;border-bottom:1px solid var(--line);backdrop-filter:blur(16px)}
+#app .nav,#app .tabbar{background:var(--bg)}
+#app .nav .ind{background:var(--ink)}
+#app main{padding-top:calc(102px + env(safe-area-inset-top));max-width:1220px}
+.snow-title,.snow-bus,.snow-links,.snow-menu a{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.snow-title{align-items:flex-end}
+.snow-title h2{font:500 clamp(44px,6vw,90px)/1.04 var(--display);letter-spacing:-.069em;margin:8px 0 0 -.04em}
+.snow-title small,.snow-panorama small{font-size:11px;letter-spacing:.13em;text-transform:uppercase;font-weight:600}
+.snow-title>a,.snow-title>span{padding:9px 0;font-size:14px;color:var(--accent);white-space:nowrap}
+.snow-front{display:grid;gap:18px}
+.snow-panorama{display:flex;flex-direction:column;justify-content:end;align-items:start;gap:4px;background:linear-gradient(180deg,#0b253655,transparent 36%,#081d2dda),url('https://images.unsplash.com/photo-1679261476716-7189b40e5397?auto=format&fit=crop&w=1400&q=83') center 53%/cover,#405d6c;color:white;height:clamp(245px,38svh,490px);padding:clamp(22px,3vw,48px)}
+.snow-panorama small{margin-bottom:auto}.snow-panorama strong{font:500 clamp(30px,4vw,70px)/1.08 var(--display);letter-spacing:-.05em}.snow-panorama span{font-size:15px}
+.snow-bus{padding:8px 0 18px;border-bottom:1px solid var(--line)}.snow-bus b{background:#234e55;color:white;font:500 27px/46px var(--display);width:46px;text-align:center;border-radius:6px}.snow-bus div{flex:1}.snow-bus strong{font-weight:500;letter-spacing:-.03em;font-size:21px}.snow-bus p{font-size:14px;color:var(--grey)}.snow-bus>span{font-size:24px}
+.snow-links{flex-wrap:wrap;justify-content:flex-start;gap:0 20px}
+.snow-links :is(button,a),#setup button,.snow-menu a,#riders button{font-size:15px;font-weight:500;min-height:46px;display:inline-flex;align-items:center;color:var(--accent);text-decoration:underline;text-underline-offset:5px}
+.snow-menu a,#riders button{display:flex;width:100%;padding:16px 0;border-bottom:1px solid var(--line);text-decoration:none}.snow-menu a{font-size:22px;letter-spacing:-.03em}
+#v-montanha{gap:15px;max-width:940px;width:100%;margin:auto}
+#v-montanha details{border-block:1px solid var(--line);padding:12px 0}
+#v-montanha summary{cursor:pointer;line-height:2.2}
+#v-montanha button:disabled{opacity:.52;text-decoration:none}
+#v-montanha iframe,.snow-map{width:100%;height:clamp(380px,60svh,780px);border:0;background:#e6e9e3;isolation:isolate;position:relative}
+#peaks{height:100%;width:100%}.snow-base{filter:saturate(.38) brightness(1.03)}
+#peaks svg{stroke:none;fill:none}#peaks .leaflet-tooltip{font:600 13px var(--sans);padding:3px 6px}
+#peaks .leaflet-control-attribution{font-size:10px}
+.snow-cta{display:flex;align-items:center;justify-content:center;min-height:50px;background:var(--accent);color:white;width:100%;border-radius:6px;padding:12px 14px;font-weight:500}
+.snow-status{padding:13px 0;border-block:1px solid var(--line);font-size:15px}
+.snow-note,#riders{font-size:14px;color:var(--grey);line-height:1.45}
+#setup,.snow-daily{display:grid;gap:14px;padding-block:12px}#setup label,#setup input{width:100%;display:block}#privacy{margin-top:12px}
+#v-montanha .snow-title>a,#v-montanha>a{min-height:44px;text-decoration:underline;text-underline-offset:5px}
+#erase{color:var(--bad)}
+@media(max-width:760px){
+ #app .tabbar{display:grid;grid-template-columns:repeat(5,1fr);padding:6px 6px calc(7px + var(--safe-b));bottom:0;left:0;right:0;border:0;border-top:1px solid var(--line);border-radius:0}
+ #app .tabbar a{font-size:11px;min-height:50px;letter-spacing:0;border-radius:7px}
+ #app main{padding-top:calc(82px + env(safe-area-inset-top));padding-bottom:calc(96px + var(--safe-b))}
+ .snow-front .snow-title h2{font-size:clamp(56px,16vw,86px)}
+ .snow-front{gap:14px}.snow-links{gap:0 15px}.snow-links a,.snow-links button{font-size:14px}
+ .snow-title small{font-size:10px;letter-spacing:.08em}
+ .snow-title h2{font-size:clamp(37px,10.5vw,56px)}
+ #v-montanha{gap:10px}.snow-bus p{font-size:13px}
+ #app .sec-title{margin-top:6px}#app .sec-title h2{font-size:26px;text-transform:none}
+}
+@media(max-width:365px){.snow-links{gap:0 12px}.snow-title>span{font-size:12px}.snow-title h2{font-size:34px}}
