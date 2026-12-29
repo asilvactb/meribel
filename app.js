@@ -493,7 +493,8 @@ async function markPaid(p) {
 /* ================= VIAGEM ================= */
 function renderViagem() {
   const v = $("#v-viagem"), st = stay();
-  const maps = st.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(st.address)}` : null;
+  const pin = S.settings.guest_guide?.[0]?.links?.[0]?.[1];
+  const maps = typeof pin === "string" && pin.startsWith("https://maps.app.goo.gl/") ? pin : st.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(st.address)}` : null;
   const stayBlock = h("div", { class: "block stay" },
     h("div", { class: "block-head" }, h("h3", null, "Alojamento"), h("button", { class: "link small", type: "button", onclick: editStay }, st.name ? "Editar" : "Adicionar")),
     st.name ? h("div", { class: "stay-in" },
@@ -505,7 +506,7 @@ function renderViagem() {
         st.price ? [h("dt", null, "Preço"), h("dd", { class: "num" }, st.price)] : null,
         st.rooms ? [h("dt", null, "Quartos"), h("dd", { style: "white-space:pre-line" }, st.rooms)] : null,
         st.link ? [h("dt", null, "Reserva"), h("dd", null, h("a", { class: "link", href: st.link, target: "_blank", rel: "noopener" }, "Abrir"))] : null,
-        st.notes ? [h("dt", null, "Notas"), h("dd", { style: "white-space:pre-line" }, st.notes)] : null)) : empty("Ainda por fechar. Quando estiver reservado, mete aqui a morada, horários e a distribuição dos quartos."));
+        st.notes ? [h("dt", null, "Notas"), h("dd", { style: "white-space:pre-line;overflow-wrap:anywhere" }, st.notes)] : null)) : empty("Ainda por fechar. Quando estiver reservado, mete aqui a morada, horários e a distribuição dos quartos."));
 
   const items = S.travel;
   const travelBlock = h("div", { class: "block" },
@@ -520,7 +521,7 @@ function renderViagem() {
   const covered = new Set(S.travel.flatMap(t => t.who));
   const missing = S.people.filter(p => !covered.has(p.id));
   v.replaceChildren(head("Viagem", "Alojamento e como cada um chega e volta."),
-    h("div", { class: "grid-2" }, stayBlock, h("div", { class: "stack" }, travelBlock,
+    h("div", { class: "grid-2" }, h("div", { class: "stack" }, stayBlock, guestGuide()), h("div", { class: "stack" }, travelBlock,
       S.travel.length && missing.length ? h("p", { class: "muted small pad" }, "Ainda sem viagem: " + missing.map(p => p.name.split(" ")[0]).join(", ")) : null)));
 }
 function editStay() {
@@ -528,7 +529,7 @@ function editStay() {
   openForm("Alojamento", [
     { k: "name", label: "Nome", value: st.name || "", placeholder: "Chalet …" },
     { k: "address", label: "Morada", value: st.address || "" },
-    { k: "checkin", label: "Check-in", value: st.checkin || "", placeholder: "Ter 5 jan · 16h" },
+    { k: "checkin", label: "Check-in", value: st.checkin || "", placeholder: "Qua 6 jan · 17h" },
     { k: "checkout", label: "Check-out", value: st.checkout || "", placeholder: "Seg 11 jan · 10h" },
     { k: "price", label: "Preço total", value: st.price || "" },
     { k: "rooms", label: "Quartos", type: "textarea", value: st.rooms || "" },
@@ -642,13 +643,30 @@ async function removePack(i, e) {
 }
 
 /* ================= INFO ================= */
+function guestGuide() {
+  const sections = S.settings.guest_guide;
+  if (!Array.isArray(sections) || !sections.length) return null;
+  return h("section", { class: "block", style: "margin-bottom:24px" },
+    h("h3", null, "Guia da estadia"),
+    sections.filter(s => s && typeof s.title === "string").map(s =>
+      h("details", { class: "done-list" },
+        h("summary", { style: "cursor:pointer;padding:15px 0" }, s.title),
+        h("p", { class: "small muted" }, s.body),
+        h("div", { style: "display:flex;flex-wrap:wrap;gap:4px 20px" },
+          (Array.isArray(s.links) ? s.links : [])
+            .filter(pair => Array.isArray(pair) && typeof pair[1] === "string" && /^(https:\/\/|tel:|mailto:)/i.test(pair[1]))
+            .map(([label, href]) => h("a", { class: "link small", style: "display:inline-flex;align-items:center;min-height:44px", href, target: "_blank", rel: "noopener noreferrer" }, label))))));
+}
+
 function renderInfo() {
   const v = $("#v-info");
   const card = (title, ...kids) => h("div", { class: "block" }, h("h3", null, title), ...kids);
   const facts = rows => h("dl", { class: "facts" }, rows.map(([k, val]) => [h("dt", null, k), h("dd", null, val)]));
   const a = (href, t) => h("a", { class: "link", href, target: "_blank", rel: "noopener" }, t);
   v.replaceChildren(
-    head("Info útil", "Valores indicativos da época 2026/27, recolhidos em outubro de 2026. Confirmar antes de comprar."),
+    head("Info útil", "Guia da agência e referências de viagem."),
+    guestGuide(),
+    h("p", { class: "muted small" }, "Valores indicativos da época 2026/27, recolhidos em outubro de 2026. Confirmar antes de comprar."),
     h("div", { class: "grid-2" },
       card("Forfait",
         facts([
@@ -663,12 +681,12 @@ function renderInfo() {
         h("p", { class: "small" }, a("https://www.skipassmeribelmottaret.com/en/skipass-prices-3-vallees", "Preços 3 Vallées"), " · ", a("https://www.skipassmeribelmottaret.com/en/meribel-skipass-prices", "Preços Méribel"))),
       card("Como chegar",
         facts([
-          ["Lyon (LYS)", "É onde chegamos: qua 6 jan às 17:45, volta seg 11 jan às 18:35. ≈ 2h–2h30 de estrada até Méribel. Confirmar que o transfer vai até Méribel e não só até Moûtiers."],
+          ["Lyon (LYS)", "É onde chegamos: qua 6 jan às 17:45, volta seg 11 jan às 18:35. ≈ 2h–2h30 de estrada até Méribel. Transfer de ida e volta reservado."],
           ["Genebra (GVA)", "≈ 2h15–3h de estrada. Transfer partilhado ≈ 60–85 € p.p.; privado ≈ 300–500 € por carrinha."],
           ["Chambéry", "O mais perto (≈ 1h15), mas com poucos voos."],
           ["Comboio", "Estação de Moûtiers, a 18 km. Depois autocarro (≈ 45 min) ou táxi."],
         ]),
-        h("p", { class: "small muted" }, "Para 8 pessoas com malas e uma criança, um transfer privado tende a sair parecido com lugares partilhados e é bem mais simples. Na volta, sair de Méribel por volta das 14h."),
+        h("p", { class: "small muted" }, "Consultar a hora de recolha na confirmação do transfer."),
         h("p", { class: "small" }, a("https://seemeribel.com/transfers/guide", "Guia de transfers"))),
       card("Na neve",
         facts([
