@@ -1,8 +1,9 @@
+import catalog from './catalog.js';
 // Fixed resort coordinates only. Personal locations never enter the guide.
 const api='https://api.itinemap.com/app/44/48/get-';
-const forecast='https://api.open-meteo.com/v1/forecast?latitude=45.4,45.34,45.39,45.29,45.34&longitude=6.58,6.6,6.64,6.6,6.55&elevation=1700,2600,2100,2600,2200&timezone=Europe%2FParis&hourly=temperature_2m,wind_gusts_10m,visibility,weather_code,snowfall&forecast_days=2';
-const areas=['Méribel','Mont Vallon','Courchevel','Val Thorens','Les Menuires'];
-const heights=[1700,2600,2100,2600,2200];
+const forecast='https://api.open-meteo.com/v1/forecast?latitude=45.4,45.34,45.39,45.29,45.34,45.25,45.38&longitude=6.58,6.6,6.64,6.6,6.55,6.59,6.51&elevation=1700,2600,2100,2600,2200,2700,1550&timezone=Europe%2FParis&hourly=temperature_2m,wind_gusts_10m,visibility,weather_code,snowfall&forecast_days=2';
+const areas=['Méribel','Mont Vallon','Courchevel','Val Thorens','Les Menuires','Orelle','Saint-Martin'];
+const heights=[1700,2600,2100,2600,2200,2700,1550];
 // Local geometry, forecast zone, Itinemap segments, advisory, category, relevant lift.
 export const runs=[
  ['Combe du Vallon',1,[865],'Vermelha longa e ondulada. Aproveita a manhã com boa visibilidade.','alto','Mont Vallon'],
@@ -35,7 +36,76 @@ export const runs=[
  ['Grand Couloir',2,[958],'Só para especialistas. Entrada exposta e grande inclinação.','atenção'],
  ['Couloir Tournier',0,[957],'Só para especialistas. Entrada rochosa e passagem estreita.','atenção']
 ].map(([key,z,ids,note,type,lift])=>({key,z,ids,note,type,lift,name:({Chamois:'Chamois 2','Mures Rouges':'Mûres Rouges'})[key]||key}));
-const aliases={'Les Ours':'Ours','Combe de la Saulire':'Combe Saulire','Écureuil':'Ecureuil',Flocon:'Le Flocon'};
+const index=new Map(catalog.map(x=>[x[0],x]));
+export const primaryCount=new Set(catalog.filter(x=>x[3]).map(x=>x[1])).size;
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\bbd\b/g,'boulevard').replace(/\b(du|de|la|des|les|le)\b/g,'').replace(/[^a-z0-9]/g,'');
+const distance=(a,b)=>Math.hypot((a[0]-b[0])*111200,(a[1]-b[1])*78200);
+function zone([y,x]){
+ if(y<45.26&&x>6.56)return 5;
+ if(y<45.304&&x>=6.546)return 3;
+ if(x>=6.61||y>45.412&&x>6.585)return 2;
+ if(x<6.545&&y>45.35)return 6;
+ if(x<6.55||y<45.353&&x<6.575)return 4;
+ return y<45.355?1:0;
+}
+// Connect nearby sections only. Matching text alone conflates runs in different valleys.
+function expand(){
+ const used=new Set(runs.flatMap(r=>r.ids));
+ const groups=[];
+ for(const item of catalog){
+  if(used.has(item[0]))continue;
+  const close=groups.filter(g=>g.some(x=>x[1]===item[1]&&[x[4],x[5]].some(a=>[item[4],item[5]].some(b=>distance(a,b)<1700))));
+  const group=close.shift()||[];
+  if(!group.length)groups.push(group);
+  group.push(item);
+  for(const other of close){group.push(...other);groups.splice(groups.indexOf(other),1)}
+ }
+ const extra=groups.map(g=>{
+  const [id,name,,,start,end]=g.reduce((a,b)=>a[6]>b[6]?a:b);
+  const technical=/treino|entrainement|jardin|zen |park|slalom|stade|cross|practice|liberty ride|boarder|débutant|bump|freestyle|pixel area|fun ?slope|mission black|canyon/i.test(name);
+  return {key:'run-'+id,name,z:zone([(start[0]+end[0])/2,(start[1]+end[1])/2]),ids:g.map(x=>x[0]),type:technical?'atenção':'network',note:technical?'Zona especial. Confirma as regras locais.':''};
+ });
+ return [...runs,...extra].map(r=>{
+  const sections=r.ids.map(id=>index.get(id));
+  const main=sections.reduce((a,b)=>a[6]>b[6]?a:b);
+  const start=main[4],end=main[5],drop=start[2]-end[2];
+  const bearing=(Math.atan2((end[1]-start[1])*.704,end[0]-start[0])*180/Math.PI+360)%360;
+  const aspect=distance(start,end)>100&&drop>20?['N','NE','E','SE','S','SO','O','NO'][Math.round(bearing/45)%8]:'';
+  const flat=main[6]>350&&drop>=0&&drop/main[6]<.06;
+  const stats=main[6]?[(sections.length>1?'Troço principal':'Percurso'),main[6]+' m',drop>0?'↓ '+drop+' m':'',aspect?'orientação aprox. '+aspect:''].filter(Boolean).join(' · '):'';
+  return {...r,start,end,sections,aspect,stats,flat:flat||r.type==='plano',primary:sections.some(x=>x[3])};
+ });
+}
+export const network=expand();
+function rating(r,w,ctx){
+ const {known,open,expected,early,prepared,reported,level,hour,tomorrow,lift}=ctx;
+ if(!known)return {score:null,why:'Estado por confirmar'};
+ if(!open&&!(early&&expected))return {score:0,why:'Percurso sem abertura integral'};
+ if(!w||(!tomorrow&&!reported))return {score:null,why:'Dados insuficientes'};
+ let total=10;
+ const notes=[];
+ const minus=(value,label)=>{total-=value;notes.push(label+' −'+value)};
+ if(early)minus(1,'Plano provisório');
+ if(tomorrow)minus(1,'Preparação pendente');
+ else if(!prepared)minus(level>=72?4:2,'Preparação incompleta');
+ if(w.storm||w.rain)minus(5,'Trovoada ou chuva');
+ if(w.fog)minus(r.type==='bosque'?2:4,'Visibilidade reduzida');
+ else if(w.v<4000)minus(1,'Visibilidade limitada');
+ if(w.snow)minus(1,'A nevar');
+ if(w.g>=35)minus(w.wind?4:1,'Rajadas');
+ if(r.lift&&!(lift?.opened||early&&lift?.openedScheduled))minus(2,'Remonte sem abertura confirmada');
+ if(r.flat)minus(3,'Pouco declive');
+ if(r.type==='manhã'&&hour>=12)minus(1,'Melhor de manhã');
+ const temp=w.t+(heights[r.z]-(r.end[2]||heights[r.z]))*.006;
+ if(temp>2)minus(temp>5?2:1,'Possível neve mole na chegada');
+ if(hour>=12&&temp>0&&['S','SO','SE'].includes(r.aspect))minus(1,'Exposição a sul');
+ if(level===73)minus(2,'Só para especialistas');
+ if(r.type==='atenção')minus(1,'Atenção especial');
+ if(hour>=15&&r.z>=2)minus(1,'Regresso a Méribel');
+ return {score:Math.max(0,total),why:notes.join(' · ')||'Sem penalizações nos fatores avaliados'};
+}
+const mark=r=>r.score==null?'Sem nota':r.score+'/10';
+const rank=(a,b)=>(b.score??-1)-(a.score??-1)||Number(b.prepared)-Number(a.prepared)||Number(b.type!=='network')-Number(a.type!=='network')||a.name.localeCompare(b.name);
 const grades={70:'Verde',71:'Azul',72:'Vermelha',73:'Preta'};
 const paris=d=>d.toLocaleString('sv-SE',{timeZone:'Europe/Paris'});
 export function plan([tracks,lifts,weather],date=new Date(),readAt=date){
@@ -48,22 +118,26 @@ export function plan([tracks,lifts,weather],date=new Date(),readAt=date){
   const w=weather?.[z]?.hourly,i=w?.time?.indexOf(day+'T'+String(hour).padStart(2,'0')+':00');
   const [t,g,v,c,s]=['temperature_2m','wind_gusts_10m','visibility','weather_code','snowfall'].map(k=>w?.[k]?.[i]);
   if(![t,g,v,c,s].every(Number.isFinite))return null;
-  return {wind:g>=55,fog:v<1000||c===45||c===48,snow:s>0,rain:(c>=51&&c<=67)||(c>=80&&c<=82),storm:c>=95,t,
+  return {g,v,wind:g>=55,fog:v<1000||c===45||c===48,snow:s>0,rain:(c>=51&&c<=67)||(c>=80&&c<=82),storm:c>=95,t,
    label:Math.round(t)+' °C · rajadas '+Math.round(g)+' km/h · visibilidade '+(v<1000?Math.round(v)+' m':(Math.round(v/100)/10).toLocaleString('pt-PT')+' km')+(s>0?' · neve':'')};
  });
  const wind=zones.some(w=>w?.wind),poor=zones[0]?.fog||zones[0]?.snow||zones[1]?.fog||zones[1]?.snow;
- const rows=runs.map(r=>{
-  const w=zones[r.z],parts=r.ids.map(id=>tracks?.find(x=>x?.id===id&&x.name===(r.key==='Mauduit'?'Mauduit '+(r.ids.indexOf(id)+1):aliases[r.name]||r.name)));
-  const lift=lifts?.find(x=>x?.name===r.lift);
+ const current=new Map((tracks||[]).filter(Boolean).map(x=>[x.id,x]));
+ const rows=network.map(r=>{
+  const w=zones[r.z],parts=r.sections.map(([id,name])=>{
+   const live=current.get(id);
+   return live?.name===name?live:null;
+  });
+  const lift=r.lift&&lifts?.find(x=>x?.name===r.lift);
   const known=parts.every(x=>typeof x?.opened==='boolean'),open=known&&parts.every(x=>x.opened);
   // The provider exposes a flag per section, never the time of the groomer pass.
-  const level=Math.max(...parts.map(x=>x?.level||0)),grade=grades[level]||'';
+  const level=Math.max(...parts.map((x,i)=>x?.level||r.sections[i][2])),grade=grades[level]||'';
   const reported=known&&parts.every(x=>typeof x.groomed==='boolean');
   const prepared=!tomorrow&&reported&&parts.every(x=>x.groomed);
   const grooming=tomorrow?'Preparação de amanhã por confirmar':!reported?'Preparação desconhecida':
    prepared?'Preparada':parts.some(x=>x.groomed)?'Preparação parcial':'Não preparada';
   const ready=!!(open&&prepared&&!early);
-  const status=!known?'Por confirmar':open?'Aberta':parts.every(x=>x.opened||x.openedScheduled)?'Abertura prevista':parts.some(x=>x.opened)?'Abertura parcial':'Fechada';
+  const status=!known?'Por confirmar':open?(early?'Confirmar horário':'Aberta'):parts.every(x=>x.opened||x.openedScheduled)?'Abertura prevista':parts.some(x=>x.opened)?'Abertura parcial':'Fechada';
   const state=[grade,status,grooming].filter(Boolean).join(' · ')+(lift?' · '+r.lift+(lift.opened?' em serviço':lift.openedScheduled?' previsto':' parado'):r.lift?' · remonte por confirmar':'');
   let reason='';
   if(w?.storm||w?.rain)reason='Previsão desfavorável';
@@ -72,16 +146,18 @@ export function plan([tracks,lifts,weather],date=new Date(),readAt=date){
   else if(r.z===0&&w?.t>4)reason='Possível neve mole em baixo';
   else if(hour>=12&&r.type==='manhã')reason='Preferível de manhã';
   else if(!early&&hour>=15&&r.z>=2)reason='Confirma as ligações de regresso';
-  const candidate=!!lifts&&['bosque','alto','manhã'].includes(r.type)&&!reason&&w&&!wind&&
+  const expected=known&&parts.every(x=>x.opened||x.openedScheduled);
+  const {score,why}=rating(r,w,{known,open,expected,early,prepared,reported,level,hour,tomorrow,lift});
+  const candidate=!!lifts&&score>=6&&level<73&&!r.flat&&(r.type!=='network'||r.primary&&r.sections.some(x=>x[6]>=400))&&['bosque','alto','manhã','network'].includes(r.type)&&!reason&&w&&!wind&&
    known&&(tomorrow||prepared)&&parts.every(x=>x.opened||(early&&x.openedScheduled))&&
    (!r.lift||lift?.opened||(early&&lift?.openedScheduled));
   return {...r,area:areas[r.z],grade,status,grooming,ready,state,reason,candidate,open,prepared,
    weather:w?heights[r.z]+' m · '+w.label:'Sem previsão local',
-   score:(poor&&r.type==='bosque'?10:0)+(w?.t>1&&[1,3].includes(r.z)?3:0)};
+   score,why};
  });
- const picks=rows.filter(r=>r.candidate).sort((a,b)=>b.score-a.score).slice(0,3);
+ const picks=rows.filter(r=>r.candidate).sort(rank).slice(0,3);
  const title=!tracks||!lifts?'Sem dados de abertura':wind?'Vento forte nos vales':picks.length?picks[0].area:zones.every(w=>!w)?'Sem previsão':'Sem seleção confirmada';
- const advice=wind?'Evita travessias entre vales.':!picks.length?'Consulta o boletim da estância.':poor&&picks[0].type==='bosque'?'Com neve ou nevoeiro, privilegia a floresta.':picks[0].note;
+ const advice=wind?'Evita travessias entre vales.':!picks.length?'Consulta o boletim da estância.':poor&&picks[0].type==='bosque'?'Com neve ou nevoeiro, privilegia a floresta.':picks[0].note||picks[0].name+' · '+picks[0].why;
  return {rows,picks,when,title,advice,early,tomorrow,stamp:stamp.slice(8,10)+'/'+stamp.slice(5,7)+' · '+stamp.slice(11,16)};
 }
 
@@ -109,12 +185,15 @@ const links='<a href="https://m.itinemap.com/fr/les-3-vallees" target="_blank" r
 const heading=p=>`<small>Onde esquiar · ${p.when}</small><h3>${p.title}</h3><p>${p.advice}</p>
  <p class="gd-meta">${p.early?'Plano provisório. Confirma a abertura de manhã.':'Seleção por previsão, abertura e preparação indicadas.'} Consulta em França · ${p.stamp}. ${p.early&&!p.tomorrow?"Preparação indicada pela estância, sem data da máquina.":""}</p>`;
 const note=p=>p.tomorrow?'A preparação de amanhã ainda não está confirmada.':'O mapa indica a preparação por troço, sem data da última passagem da máquina.';
+const method=`<details class="gd-how"><summary>Como calculamos a nota</summary>
+<p>Estimativa para snowboard. Parte de 10 e desconta por abertura incerta, preparação, tempo, declive e dificuldade. A orientação é aproximada entre os extremos do troço. A previsão é por zona. Só alguns percursos têm remonte associado.</p>
+<p>0 se faltar abertura integral durante o serviço. Sem nota quando faltam dados essenciais. Antes da abertura, as notas são provisórias. A preparação de amanhã é desconhecida. Confirma a sinalização e os horários no local.</p></details>`;
+const searchBox='<input class="gd-search" type="search" aria-label="Pesquisar pista ou zona" placeholder="Pesquisar pista ou zona" autocomplete="off">';
+function match(r,term){return !term||norm([r.name,r.area,r.grade,...r.sections.map(x=>x[1])].join(' ')).includes(norm(term))}
 function report(p){
- const rows=p.rows.filter(r=>['Vermelha','Preta'].includes(r.grade));
- return `<details class="gd-report"><summary>Vermelhas e pretas · ${p.tomorrow?'amanhã':'hoje'}</summary>
- <p class="gd-meta">${note(p)} Pretas só para especialistas.</p>
- ${!rows.length?'Sem boletim disponível.':''}
- <div class="gd-list">${rows.map(r=>`<a href="#montanha" data-run="${r.key}"><span>${r.name}<em>${r.grade} · ${r.status}</em></span><span>${r.grooming} ↗</span></a>`).join('')}</div></details>`;
+ return `<details class="gd-report"><summary>Classificação · ${primaryCount} pistas e variantes</summary>
+ ${searchBox}<div class="gd-modes">${['Todas','Verdes','Azuis','Vermelhas','Pretas'].map(m=>`<button data-grade="${m}">${m}</button>`).join('')}</div>
+ <p class="gd-meta">${note(p)} Pretas só para especialistas.</p><div class="gd-list gd-ranking"></div></details>`;
 }
 let selected='';
 function subscribe(el,draw){
@@ -126,73 +205,110 @@ function subscribe(el,draw){
  return ()=>{alive=false;clearInterval(tick);document.removeEventListener('visibilitychange',render)};
 }
 export function homeGuide(el){
+ let grade='Todas',term='',depth=15;
  return subscribe(el,p=>{
   const back=p.rows.find(r=>r.key==='Hulotte');
-  const expanded=el.querySelector("details")?.open;
+  const expanded=el.querySelector('.gd-report')?.open;
   el.innerHTML=heading(p)+`<div class="gd-list">${[...p.picks,p.rows.find(r=>r.key==='Forêt'),back].map(r=>`
-  <a href="#montanha" data-run="${r.key}"><span>${r.name}<em>${r===back?'Regresso a Morel':r.type==='plano'?'Evitar de prancha · 1 km plano':[r.grade,r.grooming,r.weather].filter(Boolean).join(' · ')}</em></span><span>${r.status} ↗</span></a>`).join('')}</div>
-  ${report(p)}<div class="gd-meta"><a href="#bus">Linha C para Morel ↗</a> · ${links}</div>`;
-  if(expanded)el.querySelector('details').open=true;
-  el.querySelectorAll('[data-run]').forEach(a=>a.onclick=()=>{selected=a.dataset.run});
+  <a href="#montanha" data-run="${r.key}"><span>${r.name}<em>${r===back?'Regresso a Morel':r.type==='plano'?'Evitar de prancha · 1 km plano':[r.grade,r.grooming,r.weather].filter(Boolean).join(' · ')}</em></span><span><b>${mark(r)}</b><br>${r.status} ↗</span></a>`).join('')}</div>
+  ${report(p)}${method}<div class="gd-meta"><a href="#bus">Linha C para Morel ↗</a> · ${links}</div>`;
+  const panel=el.querySelector('.gd-report'),input=panel.querySelector('input'),out=panel.querySelector('.gd-ranking');
+  function show(){
+   panel.querySelectorAll('button[data-grade]').forEach(b=>b.setAttribute('aria-pressed',grade===b.dataset.grade));
+   const rows=p.rows.filter(r=>(grade==='Todas'||r.grade===(grade==='Azuis'?'Azul':grade.slice(0,-1)))&&match(r,term)).sort(rank);
+   out.innerHTML=rows.slice(0,depth).map(r=>`<a href="#montanha" data-run="${r.key}"><span>${r.name}<em>${r.area} · ${r.grade} · ${r.grooming}</em></span><span><b>${mark(r)}</b><br>${r.status} ↗</span></a>`).join('')||'Sem resultados.';
+   if(rows.length>depth){
+    const more=document.createElement('button');more.textContent='Ver mais · '+depth+' de '+rows.length;
+    more.onclick=()=>{depth+=30;show()};out.append(more);
+   }
+  }
+  input.value=term;
+  input.oninput=()=>{term=input.value;depth=15;show()};
+  panel.querySelectorAll('[data-grade]').forEach(b=>b.onclick=()=>{grade=b.dataset.grade;depth=15;show()});
+  panel.open=!!expanded;show();
+  el.onclick=e=>{const a=e.target.closest('[data-run]');if(a)selected=a.dataset.run};
  });
 }
 
+const cache=new WeakMap();
 export function geometry(features,r){
- return features.filter(([n,g])=>n===r.key&&g!=='lift'&&(n!=='Chamois'||g==='intermediate')&&(n!=='Tétras'||g==='advanced')).map(([,,a])=>{
-  let lat=0,lon=0;
-  const path=[];
-  for(let i=0;i<a.length;i+=2){
-   lat+=a[i];lon+=a[i+1];
-   if(r.key!=='Chamois'||lon<=658850)path.push([lat/1e5,lon/1e5]);
+ let byName=cache.get(features);
+ if(!byName){
+  byName=new Map();
+  for(const [name,grade,a] of features){
+   if(!name||grade==='lift')continue;
+   const key=norm(name),path=[];
+   let lat=0,lon=0;
+   for(let i=0;i<a.length;i+=2){lat+=a[i];lon+=a[i+1];path.push([lat/1e5,lon/1e5])}
+   if(!byName.has(key))byName.set(key,[]);
+   byName.get(key).push(path);
   }
-  return path;
- }).filter(p=>p.length>1);
+  cache.set(features,byName);
+ }
+ const row=r.sections?r:network.find(x=>x.key===r.key);
+ const mapped={'Eclipse':"L'Éclipse",'Fred Covili':'Fred Covili','Murette':'Murettes','M':'Piste M','Montagnettes':'Montagnette','Traversée des 2 Lacs':'Traversée Deux Lacs','Amoureux':'Boulevard des Amoureux','Boulevard Guri':'Boulevard Gury','Chamois 1':'Chamois','Lac Combes':'Lac des Combes','Vizelle - Combe':'Chemin Vizelle-Combe Saulire'};
+ const key=norm(r.key.startsWith('run-')?mapped[r.name]||r.name:r.key);
+ const paths=byName.get(key)||[];
+ return paths.map(path=>r.key==='Chamois'?path.filter(x=>x[1]<=6.5885):r.name==='Chamois 1'?path.filter(x=>x[1]>=6.5885):path)
+ .filter(path=>path.length>1&&row.sections.some(x=>path.some(pt=>distance(pt,x[4])<220||distance(pt,x[5])<220)));
 }
 export function mapGuide(el,map,features,manual){
- let focus=selected,mode='Seleção',p,highlight=focus;
+ let focus=selected,mode='Seleção',p,highlight=focus,term='';
  selected='';
  if(focus)manual();
  const layer=map&&L.layerGroup().addTo(map);
- const colors=['#146654','#ae551b','#704686'];
- const category=r=>r.type==='plano'?1:p.picks.includes(r)?0:2;
+ if(map&&!map.getPane('guide'))map.createPane('guide').style.zIndex='390';
  function paint(){
   layer?.clearLayers();
-  const list=p.rows.filter(r=>mode==='Todas'||(mode==='Seleção'?p.picks.includes(r):mode==='Preparadas'?r.ready&&['Vermelha','Preta'].includes(r.grade):mode==='Planos'?r.type==='plano':mode==='Cuidados'?category(r)===2:false));
+  const list=p.rows.filter(r=>mode==='Todas'||(mode==='Seleção'?p.picks.includes(r):mode==='Preparadas'?r.ready&&['Vermelha','Preta'].includes(r.grade):mode==='Planos'?r.flat:mode==='Cuidados'?r.type==='atenção'||r.grade==='Preta':false));
   const active=p.rows.find(r=>r.key===focus);
   if(active&&!list.includes(active))list.push(active);
   el.innerHTML=heading(p)+`<div class="gd-modes">${['Seleção','Planos','Cuidados','Preparadas','Todas','Ocultar'].map(m=>`<button aria-pressed="${mode===m}">${m}</button>`).join('')}</div>
-  <select aria-label="Localizar pista"><option value="">Localizar uma das ${p.rows.length} pistas…</option>${p.rows.map(r=>`<option value="${r.key}">${r.name} · ${r.area} · ${r.status} · ${r.grooming}</option>`).join('')}</select>
-  <div class="gd-info">${active?detail(active):list.length?list.length+' pistas destacadas. Toca num traçado para ver o conselho.':mode==='Ocultar'?'Destaques ocultos.':'Sem sugestões neste momento. Escolhe uma pista para consultar.'}</div>
-  <div class="gd-meta">${mode==='Preparadas'?'Vermelhas e pretas abertas, marcadas como preparadas em todos os troços. Filtro técnico, sem avaliar o tempo. ':''}${note(p)}<br>${links}</div>`;
-  const select=el.querySelector('select');
-  select.value=focus;
-  select.onchange=()=>{focus=highlight=select.value;paint()};
-  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{mode=b.textContent;focus=highlight='';paint()});
-  map?.closePopup();
-  if(!map||!features){
-   el.querySelector('.gd-info').append(' Traçados indisponíveis.');
-   return;
+  ${searchBox}<select aria-label="Localizar pista"></select>
+  <div class="gd-info">${active?detail(active):list.length?list.length+' percursos destacados. Toca para ver a nota.':mode==='Ocultar'?'Destaques ocultos.':'Sem sugestões neste momento. Escolhe uma pista para consultar.'}</div>
+  <p class="gd-meta gd-scale"><b>8–10</b> · <b>5–7</b> · <b>0–4</b> · Sem nota · Ponto = início aproximado</p>
+  <div class="gd-meta">${mode==='Preparadas'?'Vermelhas e pretas abertas, preparadas em todos os troços. ':''}${note(p)}<br>${links}</div>${method}`;
+  const select=el.querySelector('select'),input=el.querySelector('input');
+  function options(){
+   const rows=p.rows.filter(r=>match(r,term)).sort(rank);
+   select.innerHTML=`<option value="">${rows.length?rows.length+' percursos · escolher pista':'Sem resultados'}</option>`+rows.map(r=>`<option value="${r.key}">${mark(r)} · ${r.name} · ${r.area} · ${r.grade} · ${r.status}</option>`).join('');
+   if(rows.includes(active))select.value=focus;
   }
+  input.value=term;input.oninput=()=>{term=input.value;options()};options();
+  select.onchange=()=>{focus=highlight=select.value;paint()};
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{mode=b.textContent;term=focus=highlight='';paint()});
+  map?.closePopup();
+  if(!map){el.querySelector('.gd-info').append(' Mapa indisponível.');return}
   for(const r of list.sort((a,b)=>Number(a===active)-Number(b===active))){
-   const paths=geometry(features,r);
-   if(!paths.length)continue;
-   const opts={color:colors[category(r)],weight:r===active?7:4,opacity:.86,dashArray:category(r)===1?'7 6':null};
-   const path=L.polyline(paths,opts).addTo(layer);
-   const target=L.polyline(paths,{weight:17,opacity:0}).addTo(layer);
+   const paths=features?geometry(features,r):[];
+   const color=r.score==null?'#667480':r.score>=8?'#096451':r.score>=5?'#a35009':'#942948';
+   const opts={pane:'guide',color,weight:r===active?7:4,opacity:.88,dashArray:r.flat?'7 6':null};
+   const path=paths.length?L.polyline(paths,opts).addTo(layer):null;
+   const target=path?L.polyline(paths,{pane:'guide',weight:15,opacity:0}).addTo(layer):
+     L.circleMarker(r.start.slice(0,2),{pane:'guide',radius:r===active?10:6,color:'#fff',weight:2,fillColor:color,fillOpacity:1}).addTo(layer);
+   const badge=()=>{
+    if(!path)return r.start.slice(0,2);
+    const longest=paths.reduce((a,b)=>a.length>b.length?a:b);
+    return longest[Math.floor(longest.length/2)];
+   };
+   if((mode==='Seleção'&&p.picks.includes(r))||r===active){
+    L.tooltip({permanent:true,direction:'top',className:'gd-badge',offset:[0,-6]}).setLatLng(badge()).setContent(r.name+' · '+mark(r)).addTo(layer);
+   }
    target.on('click',e=>{
-    manual();focus=r.key;select.value=focus;
+    manual();focus=r.key;term=input.value='';options();select.value=focus;
     el.querySelector('.gd-info').innerHTML=detail(r);
     L.popup({maxWidth:235}).setLatLng(e.latlng).setContent(detail(r)).openOn(map);
    });
    if(highlight===r.key){
     highlight='';manual();
-    map.fitBounds(path.getBounds(),{padding:[35,40],maxZoom:16,animate:false});
-    requestAnimationFrame(()=>{if(el.isConnected)el.querySelector('.gd-info')?.scrollIntoView({block:'start'})});
+    if(path)map.fitBounds(path.getBounds(),{padding:[35,40],maxZoom:16,animate:false});
+    else map.setView(r.start.slice(0,2),15,{animate:false});
+    requestAnimationFrame(()=>{if(el.isConnected)el.closest('#v-montanha')?.querySelector('.snow-map')?.scrollIntoView({block:'center'})});
    }
   }
  }
  function detail(r){
-  return `<strong>${r.name} · ${r.area}</strong><br>${r.state}<br>${r.reason?r.reason+'. ':''}${r.note}<br><span class="gd-meta">${r.weather}</span>`;
+  return `<strong>${r.name} · ${mark(r)}</strong><br>${r.area} · ${r.state}<br>${r.why}<br>${r.reason?r.reason+'. ':''}${r.note|| (r.flat?'Pouco declive médio no troço principal.':'')}<br><span class="gd-meta">${r.stats}<br>${r.weather}</span>`;
  }
  return subscribe(el,data=>{p=data;paint()});
 }
