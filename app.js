@@ -1,8 +1,8 @@
 const winter=typeof document!=='undefined'&&document.documentElement.dataset.edition==='winter';
-import {homeGuide} from './guide.js?v=ski9';
+import {homeGuide} from './guide.js?v=ski10';
 let stopGuide;
 import {busText,homebound,schedule} from "./alpine.js?v=return1";
-import {mountain} from "./mountain.js?v=ski9";
+import {mountain} from "./mountain.js?v=ski10";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
 import { SUPABASE_URL, SUPABASE_KEY, LOGINS } from "./config.js";
 import { CATS, parseQuick, balances, settle, defaultStatus, NEXT_STATUS } from "./logic.js";
