@@ -1,9 +1,10 @@
-import {flag} from './relief.js?v=ski6';
+import {homeMarker,villages} from './orientation.js?v=ski7';
+import {flag} from './relief.js?v=ski7';
 // Label centres taken from the illustrated 3 Vallées plan in PDF points.
 const relief=[
  ['Saulire',653,401,2740],['Méribel Centre',743,780,1450],['Mottaret',780,656,1750],['Col de la Loze',554,572,2304],['Roc de Fer',1057,718,2294],['Cherferie',1081,674,2251],['Méribel Village',692,835,1400],['Les Allues',754,890,1100],['Courchevel',185,623,1850],['La Tania',475,849,1400],['Le Praz',328,843,1300],['Moriond',94,676,1650],['Creux Noirs',618,344,2705],['Roc Merlet',337,291,2734],['Signal',140,397,2250],['Col de la Chambre',1001,334,2850],['3 Marches',1049,420,2704],['Mont de la Challe',1041,506,2573],['Roc de Tougne',1015,569,2437],['Les Menuires',1417,605,1850],['Saint-Martin',1368,777,1450],['Val Thorens',1303,487,2300],['Col de Thorens',1480,254,3002],['Col de Rosaël',1603,291,3000],['Pointe de la Masse',1783,386,2804],['Cime Caron',1833,293,3200],['Plan Bouchet',1694,212,2350]
 ];
-import {avatar} from './map-sheet.js?v=ski6';
+import {avatar} from './map-sheet.js?v=ski7';
 // Plan labels are in PDF points. They do not represent projected GPS fixes.
 const key=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 export function panorama(root,map,sheet){
@@ -30,13 +31,19 @@ export function panorama(root,map,sheet){
  picker.onchange=()=>{
   if(!picker.value)return;
   const [name,x,y]=zones[picker.selectedIndex-1];picker.selectedIndex=0;
+  if(host.hidden){
+   const town=villages.find(t=>t[0]===name);
+   sheet.collapse();
+   map.setView(town?[town[1],town[2]]:[45.35,6.58],town?13:11,{animate:false});
+   return;
+  }
   const size=illustrated.getSize();
   illustrated.closePopup();
   illustrated.setView([-y,x],name==='Les 3 Vallées'?Math.log2(Math.min(size.x/1914,size.y/1004)):1.2,{animate:false});
  };
 
  let illustrated,labels=[],rows=[],detail,url,ready=false,prefer=true,pending;
- let people=[],picks=[],tags,chooseGPS;
+ let houseClick,people=[],picks=[],tags,chooseGPS;
  // These badges identify a named feature, never a projected GPS coordinate.
  function redraw(){
   if(!ready||host.hidden)return;
@@ -51,10 +58,11 @@ export function panorama(root,map,sheet){
   }
   function place(label,element,width,action,alt){
    const ll=position(label),pt=illustrated.latLngToContainerPoint(ll);
+   const below=element.classList.contains('under');if(below)pt.y+=68;
    if(pt.x<width/2+5||pt.x>size.x-width/2-5||pt.y<125||pt.y>size.y-177||pt.x<width/2+65&&pt.y<230)return;
    if(used.some(t=>Math.abs(pt.x-t.x)<(width+t.width)/2+12&&Math.abs(pt.y-t.y)<64))return;
    used.push({x:pt.x,y:pt.y,width});
-   const icon=L.divIcon({html:element,className:'plan-tag',iconSize:[width,48],iconAnchor:[width/2,58]});
+   const icon=L.divIcon({html:element,className:'plan-tag',iconSize:[width,48],iconAnchor:[width/2,below?-10:58]});
    const marker=L.marker(ll,{icon,title:alt}).addTo(tags);
    marker.getElement().setAttribute('aria-label',alt);
    marker.on('click',()=>{sheet.collapse();action()});
@@ -69,7 +77,11 @@ export function panorama(root,map,sheet){
   }
   for(const point of relief){
    const [name,,,height]=point,high=height>2000&&name!=='Val Thorens'&&name!=='Plan Bouchet';
-   place(point,flag(name,height,high),116,()=>illustrated.setView(position(point),Math.min(2.6,illustrated.getZoom()+.7)),name+' · '+height+' m');
+   const loc=illustrated.latLngToContainerPoint(position(point)),house=illustrated.latLngToContainerPoint([-754,721]);
+   const close=houseClick&&Math.abs(loc.x-house.x)<83&&Math.abs(loc.y-house.y)<56;
+   const badge=flag(name,height,high);
+   if(close)badge.classList.add('under');
+   place(point,badge,116,()=>illustrated.setView(position(point),Math.min(2.6,illustrated.getZoom()+.7)),name+' · '+height+' m');
   }
   const before=used.length;
   if(illustrated.getZoom()>=.45){
@@ -89,7 +101,7 @@ export function panorama(root,map,sheet){
   prefer=plan;
   loading.remove();
   if(plan&&!ready)return;
-  host.hidden=!plan;picker.hidden=!plan;area.hidden=plan;
+  host.hidden=!plan;picker.hidden=false;area.hidden=true;
   root.querySelector('#peaks').style.visibility=plan?'hidden':'';
   art.setAttribute('aria-pressed',String(plan));gps.setAttribute('aria-pressed',String(!plan));
   if(plan){illustrated.invalidateSize({animate:false});redraw()}
@@ -134,7 +146,7 @@ export function panorama(root,map,sheet){
  }
  function reset(){
   illustrated?.closePopup();
-  illustrated?.setView([-593,707],.32,{animate:false});
+  illustrated?.setView([-603,707],.24,{animate:false});
  }
  gps.onclick=()=>{sheet.collapse();useGPS()};
  art.onclick=()=>{sheet.collapse();switchTo(true)};
@@ -162,8 +174,10 @@ export function panorama(root,map,sheet){
   host.hidden=false;host.style.visibility='hidden';
   illustrated=L.map(host,{crs:L.CRS.Simple,zoomSnap:.05,zoomDelta:.5,minZoom:-3,maxZoom:2.9,maxBounds:bounds,maxBoundsViscosity:1,attributionControl:false,zoomAnimation:false,fadeAnimation:false});
   tags=L.layerGroup().addTo(illustrated);
+
   illustrated.on('moveend resize',redraw);
   reset();
+  if(houseClick)homeMarker(illustrated,[-754,721],houseClick,true);
   const picture=L.imageOverlay(url,bounds,{alt:'Plan des pistes · Les 3 Vallées'});
   picture.once('load',()=>{
    if(signal.aborted)return;
@@ -185,7 +199,7 @@ export function panorama(root,map,sheet){
   root.querySelector('#tilemsg').textContent='Carta ilustrada indisponível. A usar o mapa GPS.';
  }
  load().catch(failed);
- return {useGPS,focusGPS,jump,reset,active:()=>ready&&!host.hidden,
+ return {house(fn){houseClick=fn},useGPS,focusGPS,jump,reset,active:()=>ready&&!host.hidden,
   data(list,describe,choose){rows=list;detail=describe;chooseGPS=choose},
   riders(data){people=data;redraw()},
   suggest(data){picks=data;redraw()},
