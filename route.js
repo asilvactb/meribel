@@ -1,3 +1,4 @@
+import {instruments,progressOnLine} from './cockpit.js?v=ski10';
 import {voice,cue,profile,pocket,deviation} from './guidance.js?v=ski6';
 const api='https://api.itinemap.com/app/44/',grades={70:'Verde',71:'Azul',72:'Vermelha',73:'Preta'};
 const xy=p=>[p[1],p[0]],dist=(a,b)=>Math.hypot((a[0]-b[0])*111200,(a[1]-b[1])*78100);
@@ -41,7 +42,7 @@ export function routes(root,map,sheet,plan,people,me,person){
  const layer=L.layerGroup().addTo(map);
  const sound=voice();
  let refreshing=false,rerouting=false,check=deviation(),lost=false;
- const announce=text=>{caption.textContent=text;sound.say(text)};
+ const announce=text=>{hud.hide();caption.textContent=text;sound.say(text)};
 
  let catalog=[],tracks=[],lifts=[],read=0,from=null,to=null,steps=[],active=false,index=0,job=0,expires=0,friend=null;
  const el=(tag,text='',cls='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e};
@@ -49,7 +50,14 @@ export function routes(root,map,sheet,plan,people,me,person){
  const own=()=>people().find(p=>p.id===me);
  const gps=p=>[p.lat,p.lon];
  const caption=el('button','','turn-card');caption.hidden=true;root.append(caption);
- const open=()=>sheet.route();
+ const open=()=>{
+  sheet.route();
+  if(active)requestAnimationFrame(()=>{
+   const row=box.querySelector('[aria-current=step]');
+   if(row&&index>1)$('#map-content').scrollTop+=row.getBoundingClientRect().top-$('#map-content').getBoundingClientRect().top-90;
+  });
+ };
+ const hud=instruments(root,open,()=>{focus(steps[index]);update()},sound.control);
  caption.onclick=open;
  const get=async(url,params={})=>{
   const r=await fetch(api+url,{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(12000),...params});
@@ -65,13 +73,17 @@ export function routes(root,map,sheet,plan,people,me,person){
    if(kind==='Remontes'&&p.coordinates[2]>0)where=(where==='Partida'?'Base':'Topo')+' · '+Math.round(p.coordinates[2])+' m';
    catalog.push({name:r.name.trim(),kind,where,pt:xy(p.coordinates),id:kind+r.id+where});
   }
+  for(const [town,lift] of [['Val Thorens','Lac Blanc'],['Méribel','Tougnète 1'],['Mottaret','Plattières']]){
+   const station=b.find(r=>norm(r.name)===norm(lift));
+   if(station?.start?.coordinates)add({...station,name:town},'Estâncias',station.start,'Base de '+lift);
+  }
   for(const r of b){add(r,'Remontes',r.start,'Partida');add(r,'Remontes',r.end,'Chegada')}
   for(const r of c)if(r.marker===570)add(r,'Restaurantes',r.coords,'Restaurante');
   for(const r of a)if(r.searchable)add(r,'Pistas',r.start,'Início · '+(grades[r.level]||'Pista'));
   read=Date.now();
  }
  const hint=t=>el('p',t,'route-note');
- const stop=()=>{plan.track([],0);plan.routeStep(null);map.routeHeights=[];map.fire('routechange');job++;check=deviation();lost=rerouting=false;sound.stop();root.classList.remove('in-route');caption.onclick=open;caption.hidden=true;layer.clearLayers();steps=[];active=false;index=0;launch.textContent='Percurso'};
+ const stop=()=>{hud.hide();plan.track([],0);plan.routeStep(null);map.routeHeights=[];map.fire('routechange');job++;check=deviation();lost=rerouting=false;sound.stop();root.classList.remove('in-route');caption.onclick=open;caption.hidden=true;layer.clearLayers();steps=[];active=false;index=0;launch.textContent='Percurso'};
  function form(message=''){
   $('#map-content').scrollTop=0;
   stop();box.replaceChildren(el('h3','Para onde vamos?'));
@@ -82,14 +94,24 @@ export function routes(root,map,sheet,plan,people,me,person){
   if(to){
    box.append(hint('O Itinemap recebe '+(from?'os dois pontos públicos.':'a tua posição e o destino público.')+' Consulta a sinalização e as aberturas locais.'),button('Calcular percurso',()=>calculate(false),'route-primary'),button('Só pré-visualizar · ignorar aberturas',()=>calculate(true)));
   }else{
-   box.append(el('h4','Destinos'));
-   for(const kind of ['Grupo','Restaurantes','Pistas','Remontes'])box.append(button(kind+'  ›',()=>search(false,kind),'route-kind'));
+   const types=el('div','','destinations');
+   const paths=['M2 20a7 7 0 0 1 14 0M9 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8M16 5q6 4 0 8m1 1q5 1 5 6','M4 3v6q3 4 6 0V3M7 3v18m12 0V3q-5 3-5 11h5','M2 19 10 5l5 8 2-4 5 10H2ZM7 10l3 2 2-2','M2 7 22 2M11 5v4M8 9h7l4 4v6l-2 2H7l-2-2v-6l3-4ZM5 16h14M12 9v7'];
+   ['Grupo','Restaurantes','Pistas','Remontes'].forEach((kind,i)=>{
+    const b=button(kind,()=>search(false,kind),'route-kind');
+    b.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg>');
+    types.append(b);
+   });
+   box.append(types,el('h4','Estâncias'));
+   for(const town of catalog.filter(r=>r.kind==='Estâncias')){
+    const b=button(town.name,()=>{friend=null;to=town;form()},'route-town');
+    b.append(hint(town.where));box.append(b);
+   }
   }
  }
  function meet(id){
   const p=people().find(p=>p.id===id);
   if(!usable(p))return form('Sem posição recente e precisa. Escolhe um ponto de encontro.');
-  const point=catalog.filter(t=>t.kind!=='Pistas').sort((a,b)=>dist(gps(p),a.pt)-dist(gps(p),b.pt))[0];
+  const point=catalog.filter(t=>t.kind!=='Pistas'&&t.kind!=='Estâncias').sort((a,b)=>dist(gps(p),a.pt)-dist(gps(p),b.pt))[0];
   if(!point||dist(gps(p),point.pt)>150)return form('Sem estação ou restaurante a menos de 150 m. Escolhe um destino em conjunto.');
   friend=id;to=point;form(dist(gps(p),point.pt)<15?person(id)+' está perto deste ponto.':'A '+meters(dist(gps(p),point.pt))+' em linha reta de '+person(id)+'. O acesso pode ser diferente.');
  }
@@ -147,6 +169,8 @@ export function routes(root,map,sheet,plan,people,me,person){
   }
   box.replaceChildren(button('‹  Alterar percurso',()=>form()),el('h3',to.name),hint((preview?'Simulação · ignora fechos':'Itinemap · '+(available?'aberturas consultadas':'abertura por confirmar'))+' · '+meters(steps.reduce((n,r)=>n+r.length,0))));
   box.append(hint((from?from.name+' · '+from.where:'Posição GPS')+' → '+to.name+' · '+to.where));
+  const black=[...new Set(steps.filter(s=>s.kind==='Preta').map(s=>s.name))];
+  if(black.length)box.append(el('p','Inclui pista preta · '+black.join(', '),'route-alert'));
   const chart=profile(steps);if(chart)box.append(chart);
   if(active||available){
    box.append(sound.control,button(active?'Repetir indicação':'Testar voz',()=>{if(sound.control.getAttribute('aria-pressed')==='false')sound.control.click();sound.say(active&&usable(own())&&!lost&&!rerouting&&distanceToLine(gps(own()),steps[index].line)<=60?cue(steps[index]):active?'Verifica o percurso e a posição.':'Teste de voz. Segue a sinalização da estância.',true)}));
@@ -162,10 +186,18 @@ export function routes(root,map,sheet,plan,people,me,person){
   else box.append(hint('Navegação indisponível. Confirma os horários e as ligações antes de sair.'));
   if(available||active)box.append(pocket(steps,()=>!lost&&!rerouting&&Date.now()<expires&&steps.every(safe)));
   box.append(button('Ver traçado no GPS',()=>focus()),hint('Segue sempre a sinalização da estância. As ligações e os extremos do traçado são aproximados.'));
+  const timeline=el('div','','route-timeline');
+  if(active){
+   const resume=box.querySelector('.route-primary');
+   box.querySelector('h3').after(resume,timeline);
+   resume.onclick=()=>{focus(steps[index]);update()};
+  }else box.append(timeline);
   steps.forEach((s,i)=>{
-   const b=button((i+1)+'   '+s.name,()=>focus(s),'route-step');
+   const b=button(s.name,()=>focus(s),'route-step');
+   b.dataset.number=i+1;b.style.setProperty('--tone',({Verde:'#167e56',Azul:'#1767d7',Preta:'#121926',Vermelha:'#b42738',Remonte:'#9a581d'})[s.kind]||'#586e83');
+   if(active&&index===i)b.setAttribute('aria-current','step');
    if(!s.link&&s.heights[0]>0&&s.heights.at(-1)>0)b.append(hint((s.lift?'Base ':'Topo ')+Math.round(s.heights[0])+' m → '+(s.lift?'topo ':'base ')+Math.round(s.heights.at(-1))+' m'));
-   b.append(hint(s.kind+' · '+meters(s.length)+(active&&i===index?' · Agora':'')));box.append(b);
+   b.append(hint(s.kind+' · '+meters(s.length)+(active&&i===index?' · Agora':'')));timeline.append(b);
   });
   $('#map-content').scrollTop=0;
  }
@@ -218,7 +250,7 @@ export function routes(root,map,sheet,plan,people,me,person){
   caption.hidden=false;
   if(!usable(p)){announce('Em pausa. Verifica o GPS.');return}
   const pos=gps(p);plan.follow(pos);
-  if(index>=steps.length-2&&dist(pos,steps.at(-1).line.at(-1))<25){active=false;sound.say('Estás perto do destino.');caption.textContent='Perto do destino · Terminar';caption.onclick=()=>{form();caption.onclick=open};box.replaceChildren(el('h3','Perto do destino'),button('Terminar',()=>form(),'route-primary'));return}
+  if(index>=steps.length-2&&dist(pos,steps.at(-1).line.at(-1))<25){hud.hide();active=false;sound.say('Estás perto do destino.');caption.textContent='Perto do destino · Terminar';caption.onclick=()=>{form();caption.onclick=open};box.replaceChildren(el('h3','Perto do destino'),button('Terminar',()=>form(),'route-primary'));return}
   let next=index;
   for(let i=index;i<Math.min(index+3,steps.length);i++){
    const d=distanceToLine(pos,steps[i].line);
@@ -239,6 +271,7 @@ export function routes(root,map,sheet,plan,people,me,person){
   const soon=following&&dist(pos,s.line.at(-1))<100;
   const text=cue(s)+(soon?' A seguir, '+cue(following):'');
   caption.textContent=(index+1)+' / '+steps.length+' · '+s.kind+' · '+s.name+(soon?' → '+following.name:'');
+  if(plan.live())hud.paint(steps,index,progressOnLine(s.line,pos),to.name);else hud.hide();
   sound.say(text);
  }
  async function start(id){
@@ -272,5 +305,5 @@ export function routes(root,map,sheet,plan,people,me,person){
   }catch{if(token===job)form('Sem ligação à estância. Consulta os horários da linha C.')}
  }
  const timer=setInterval(update,5000);
- return {start,home,update,clear(){stop();friend=to=from=null;box.replaceChildren(hint('Volta a abrir Percurso para atualizar o GPS.'))},destroy(){sound.destroy();root.removeEventListener('route-run',onRun);root.classList.remove('in-route');job++;clearInterval(timer);layer.remove()}};
+ return {start,home,update,clear(){stop();friend=to=from=null;box.replaceChildren(hint('Volta a abrir Percurso para atualizar o GPS.'))},destroy(){hud.destroy();sound.destroy();root.removeEventListener('route-run',onRun);root.classList.remove('in-route');job++;clearInterval(timer);layer.remove()}};
 }
