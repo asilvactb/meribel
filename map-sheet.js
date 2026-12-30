@@ -20,8 +20,12 @@ export function mountSheet(root,map){
  group.disabled=true;mine.disabled=true;
  mine.setAttribute('aria-label','A minha posição');
  mine.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>';
+ const search=document.createElement('button');
+ search.type='button';search.className='map-search';search.setAttribute('aria-label','Procurar pista');
+ search.innerHTML='<svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg>';
+ search.onclick=()=>{select(0,2);q('.gd-search')?.focus({preventScroll:true})};
  const shortcuts=document.createElement('div');
- shortcuts.className='map-shortcuts';shortcuts.append(area,mine);
+ shortcuts.className='map-shortcuts';shortcuts.append(area,search,mine);
  const head=sheet.firstElementChild,handle=head.firstElementChild,tabs=[...head.lastElementChild.children],body=sheet.lastElementChild;
  const panels=pages.map(nodes=>{
   const section=document.createElement('section');
@@ -84,7 +88,10 @@ export function mountSheet(root,map){
  };
  const key=e=>{if(e.key==='Escape'&&level){snap(0);handle.focus()}};
  document.addEventListener('keydown',key);
- const collapse=()=>{if(level)snap(0)};
+ const collapse=()=>{
+  if(body.contains(document.activeElement))document.activeElement.blur();
+  if(level)snap(0);
+ };
  const observer=new ResizeObserver(()=>{size(stops()[level]);map?.invalidateSize({animate:false})});
  observer.observe(root);
  map?.on('dragstart click popupopen',collapse);
@@ -120,7 +127,7 @@ export function riderLabels(map,layer,people,zoom,openGroup){
   el.append(stack,text);
   const label=members.map(r=>r.desc).join(', ');
   const icon=L.divIcon({html:el,className:'group-pin',iconSize:[52,62],iconAnchor:[26,68]});
-  const marker=L.marker(first.pos,{icon,title:label,riseOnHover:true}).addTo(layer);
+  const marker=L.marker(first.pos,{icon,pane:'riderPins',title:label,riseOnHover:true}).addTo(layer);
   marker.getElement().setAttribute('aria-label',label);
   marker.on('click',()=>many?openGroup():zoom(first.pos,17));
  }
