@@ -1,4 +1,9 @@
-import {avatar} from './map-sheet.js?v=ski5';
+import {flag} from './relief.js?v=ski6';
+// Label centres taken from the illustrated 3 Vallées plan in PDF points.
+const relief=[
+ ['Saulire',653,401,2740],['Méribel Centre',743,780,1450],['Mottaret',780,656,1750],['Col de la Loze',554,572,2304],['Roc de Fer',1057,718,2294],['Cherferie',1081,674,2251],['Méribel Village',692,835,1400],['Les Allues',754,890,1100],['Courchevel',185,623,1850],['La Tania',475,849,1400],['Le Praz',328,843,1300],['Moriond',94,676,1650],['Creux Noirs',618,344,2705],['Roc Merlet',337,291,2734],['Signal',140,397,2250],['Col de la Chambre',1001,334,2850],['3 Marches',1049,420,2704],['Mont de la Challe',1041,506,2573],['Roc de Tougne',1015,569,2437],['Les Menuires',1417,605,1850],['Saint-Martin',1368,777,1450],['Val Thorens',1303,487,2300],['Col de Thorens',1480,254,3002],['Col de Rosaël',1603,291,3000],['Pointe de la Masse',1783,386,2804],['Cime Caron',1833,293,3200],['Plan Bouchet',1694,212,2350]
+];
+import {avatar} from './map-sheet.js?v=ski6';
 // Plan labels are in PDF points. They do not represent projected GPS fixes.
 const key=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 export function panorama(root,map,sheet){
@@ -62,9 +67,14 @@ export function panorama(root,map,sheet){
    badge.append(avatar(person.name,person.photo),text);
    place(label,badge,136,members.length===1?person.locate:sheet.group,text.firstChild.textContent+' · '+label[0]+' · Ver localização GPS');
   }
+  for(const point of relief){
+   const [name,,,height]=point,high=height>2000&&name!=='Val Thorens'&&name!=='Plan Bouchet';
+   place(point,flag(name,height,high),116,()=>illustrated.setView(position(point),Math.min(2.6,illustrated.getZoom()+.7)),name+' · '+height+' m');
+  }
+  const before=used.length;
   if(illustrated.getZoom()>=.45){
    for(const row of picks){
-    if(used.length>=groups.size+4)break;
+    if(used.length>=before+4)break;
     const label=match(row.name,labels);
     if(!label||row.score==null||!match(row.name,rows))continue;
     const badge=document.createElement('span');
@@ -124,7 +134,7 @@ export function panorama(root,map,sheet){
  }
  function reset(){
   illustrated?.closePopup();
-  illustrated?.setView([-677,776],1.2,{animate:false});
+  illustrated?.setView([-593,707],.32,{animate:false});
  }
  gps.onclick=()=>{sheet.collapse();useGPS()};
  art.onclick=()=>{sheet.collapse();switchTo(true)};
