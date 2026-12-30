@@ -195,18 +195,77 @@ window.addEventListener("scroll", () => { heroState(); const y = scrollY, top = 
 function render() {
   if (!S.me) return;
   stopGuide?.();
-  if(["montanha","bus"].includes(S.view))return ski.show(S.view,S.me.id,S.settings.guest_guide);
+  if(["montanha","bus"].includes(S.view)){
+   ski.show(S.view,S.me.id,S.settings.guest_guide);
+   if(winter&&S.view==='bus')pageCover('bus',$('#v-montanha'));
+   return;
+  }
   ski.leave();
   if(S.view==="mais"){
-    const section=(name,links)=>h('section',{class:'travel-set'},h('h3',null,name),h('div',{class:'snow-menu'},links.map(([key,title])=>h('a',{href:'#'+key},svg(ICON[key]),h('span',null,title),h('span',null,'›')))));
+    const pending=S.items.filter(i=>!['tratado','nao'].includes(statusOf(i,S.me.id))).length;
+    const bag=S.packing.filter(i=>i.owner?i.owner===S.me.id:!i.kids_only||S.me.adult);
+    const packed=bag.filter(i=>S.packDone.some(d=>d.person_id===S.me.id&&d.item_id===i.id)).length;
+    const preview={plano:'6 a 11 de janeiro',viagem:stay().name||'Alojamento e transportes',info:'Casa, forfait e estância',
+      tratar:pending?pending+' por tratar':'Tudo tratado',mala:packed+' de '+bag.length+' artigos'};
+    const section=(name,links)=>h('section',{class:'travel-set'},h('h3',null,name),h('div',{class:'snow-menu'},links.map(([key,title])=>
+     h('a',{href:'#'+key},svg(ICON[key]),h('span',null,title,h('small',{class:'travel-preview'},preview[key])),h('span',null,'›')))));
     $('#v-mais').replaceChildren(h('a',{href:'#resumo',class:'winter-back'},'‹  Início'),h('div',{class:'snow-title'},h('div',null,h('small',null,'6 — 11 janeiro 2027'),h('h2',null,'A viagem'))),
      section('Em Méribel',[shortcuts[2],shortcuts[1],shortcuts[4]]),section('Antes de partir',[shortcuts[0],shortcuts[3]]));
+    if(winter)pageCover('mais',$('#v-mais'));
     return;
   }
   ({ resumo: renderResumo, tratar: renderTratar, despesas: renderDespesas, viagem: renderViagem, plano: renderPlano, mala: renderMala, info: renderInfo })[S.view]();
-  if(winter)organize(S.view);
+  if(winter){
+   organize(S.view);
+   if(S.view!=='resumo')pageCover(S.view,$('#v-'+S.view));
+  }
 }
 
+function pageCover(key,v){
+ const target=v.querySelector(':scope > .view-head,:scope > .snow-title');
+ if(!target||target.querySelector('.journey-head'))return;
+ const stayName=stay().name||'Morel';
+ const copy={
+  bus:['Autocarros','Méribus · Linha C'],
+  mais:['A viagem','6 — 11 janeiro   /   '+S.people.length+' pessoas'],
+  viagem:['Estadia',stayName+' · Morel'],
+  tratar:['A tratar','Antes de partir'],
+  despesas:['Despesas','Contas do grupo'],
+  plano:['Plano diário','6 — 11 janeiro de 2027'],
+  mala:['Bagagem','Preparar a viagem'],
+  info:['Guia local','Méribel · Les 3 Vallées']
+ }[key];
+ const parent=shortcuts.some(([id])=>id===key)?'mais':'resumo';
+ const back=h('a',{href:'#'+parent,'aria-label':parent==='mais'?'Voltar à viagem':'Início'},svg('<path d="M20 12H4m7-7-7 7 7 7"/>'));
+ const menu=h('dialog',{class:'gold-menu','aria-label':'Conta'});
+ const close=()=>menu.close();
+ menu.append(h('div',{class:'menu-heading'},S.me.name,h('button',{'aria-label':'Fechar',onclick:close},svg('<path d="M6 6l12 12M6 18 18 6"/>'))),
+  h('a',{href:'#mais',onclick:close},'A viagem'),h('button',{onclick:()=>{close();$('#logout').click()}},'Sair da conta'));
+ menu.addEventListener('click',e=>{if(e.target===menu)close()});
+ const account=h('button',{class:'journey-user','aria-label':'Conta de '+S.me.name,onclick:()=>menu.showModal()},S.me.name.slice(0,1).toUpperCase());
+ const banner=h('header',{class:'journey-head'},h('div',null,back,h('a',{href:'#resumo',class:'trip-brand'},'Méribel'),account),
+  h('small',null,copy[1]),h('h2',null,copy[0]),menu);
+ target.append(banner);
+ if(key==='mais')v.querySelector(':scope>.winter-back')?.classList.add('desktop-back');
+ if(key==='tratar')v.querySelector('.individual')?.setAttribute('aria-live','polite');
+ if(key==='mala'){
+  const count=v.querySelector('.block-head span');
+  if(count){const [n,total]=count.textContent.split('/').map(Number);if(total)count.textContent=n+' de '+total}
+  v.querySelectorAll('.tick').forEach(t=>t.setAttribute('aria-pressed',String(t.classList.contains('on'))));
+ }
+ if(key==='plano'){
+  for(const d of v.querySelectorAll('.day')){
+   const form=d.querySelector('form'),label=form.previousElementSibling;
+   const editor=h('details',{class:'plan-add'},h('summary',null,svg('<path d="M5 12h14M12 5v14"/>'),'Adicionar ao dia'),form);
+   label.replaceWith(editor);
+   if(!d.querySelector('.plan'))editor.open=true;
+  }
+ }
+ if(key==='info'){
+  const first=v.querySelector('section.block');
+  if(first)first.classList.add('guide-house');
+ }
+}
 const pages={};
 function organize(view){
  const v=$("#v-"+view),find=s=>v.querySelector(s),all=s=>[...v.querySelectorAll(s)];
@@ -264,7 +323,7 @@ function organize(view){
     const current=statusOf(item,pid);
     const status=h('select',{'aria-label':item.title,onchange:e=>setStatus(item,pid,e.target.value)},Object.entries(STATUS).map(([k,s])=>h('option',{value:k},s.t)));
     status.value=current;
-    return h('div',{class:'row'},h('button',{class:'t',onclick:()=>editItem(item)},item.title),status);
+    return h('div',{class:'row','data-state':current},h('button',{class:'t',onclick:()=>editItem(item)},item.title),status);
    }));
   };
   personPicker.onchange=paint;legend.replaceChildren(h('label',null,'Preparativos de ',personPicker));matrix.prepend(individual);paint();
@@ -273,11 +332,16 @@ function organize(view){
   const filter=h('input',{class:'guide-filter',type:'search',placeholder:'Pesquisar no guia','aria-label':'Pesquisar no guia'});
   const none=h('p',{hidden:true},'Sem resultados. Experimenta outra palavra.');
   find('.view-head').after(filter,none);
+  const local=find('.grid-2');
+  const label=h('h3',{class:'place-label'},'Na estância');
+  const note=local.previousElementSibling;
+  note.before(label);local.after(note);
   filter.oninput=()=>{
    const clean=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
    const term=clean(filter.value),parts=all('details.done-list,details.winter-fold');
    for(const d of parts){d.hidden=!clean(d.textContent).includes(term);d.open=!!term&&!d.hidden}
    none.hidden=!term||parts.some(d=>!d.hidden);
+   label.hidden=note.hidden=!!term&&!local.querySelector('details:not([hidden])');
    const house=find('section.block');if(house)house.hidden=!!term&&!house.querySelector('details:not([hidden])');
   };
   all('.grid-2 .block').forEach(el=>{
@@ -513,7 +577,7 @@ function renderResumo() {
     const quick=cover.querySelector('.snow-links');
     const org=h("details",{class:"winter-org"},h("summary",null,"Contas e tarefas"),...Array.from(v.children).filter(el=>el!==cover && !el.classList.contains('gold-cover')));
     const account=h('button',{class:'edition-logout',type:'button',onclick:()=>$('#logout').click()},pname(S.me.id)+' · Sair');
-    const shortcuts=h('section',{class:'trip-block'},h('h3',null,'A viagem'),quick);
+    const shortcuts=h('section',{class:'trip-block'},h('h3',null,'Durante a estadia'),quick);
     quick.className='trip-grid';
     for(const a of quick.children){
       const key=a.hash.slice(1);
