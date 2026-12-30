@@ -1,12 +1,12 @@
-import {southCRS,orient,valleyGuide,housePoint,mountHome} from './orientation.js?v=ski8';
-import {terrain} from './relief.js?v=ski8';
-import {routes} from './route.js?v=ski8';
-import {panorama} from './panorama.js?v=ski8';
-import {mountSheet,riderLabels,profileControls,avatar} from './map-sheet.js?v=ski8';
-import {drawSlopes} from './pistes.js?v=ski8';
+import {southCRS,orient,valleyGuide,housePoint,mountHome} from './orientation.js?v=ski9';
+import {terrain} from './relief.js?v=ski9';
+import {routes} from './route.js?v=ski9';
+import {panorama} from './panorama.js?v=ski9';
+import {mountSheet,riderLabels,profileControls,avatar} from './map-sheet.js?v=ski9';
+import {drawSlopes} from './pistes.js?v=ski9';
 const winter=typeof document!=='undefined'&&document.documentElement.dataset.edition==='winter';
 import {busPanel,buildGrid,nearby,describe,analyse,summary,leaderboard} from './alpine.js?v=return1';
-import {mapGuide} from './guide.js?v=ski8';
+import {mapGuide} from './guide.js?v=ski9';
 let geoReady, features, stopMapGuide;
 async function ensureGeo(){
  if(!geoReady)geoReady=fetch('./trois-vallees.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{buildGrid(data);features=data}).then(()=>true).catch(()=>{geoReady=null;return false});
@@ -116,7 +116,7 @@ export function mountain(sb, base, person) {
      q('#geo-state').textContent=ok?'O vale é uma estimativa pelas zonas mais próximas. As setas indicam a subida dos remontes e a descida das pistas com desnível conhecido ou estimado pelo relevo. Não indicam abertura. Leituras com erro superior a 30 m não recebem uma identificação.':'Sem dados locais. Atualiza a página com rede.';
      if(current)paint({...current,code:null});
    });
-   const move=(pos,z=16)=>{plan?.useGPS();sheet?.collapse();auto=false;map?.setView(pos,z,{animate:false})};
+   const move=(pos,z=16)=>{if(plan?.geoFocus({line:[pos]},false))return;plan?.useGPS();sheet?.collapse();auto=false;map?.setView(pos,z,{animate:false})};
    function initMap(){
     if(!window.L){q('#tilemsg').textContent='Não foi possível carregar o mapa. Atualiza a página com rede.';return}
     const L=window.L;
@@ -151,7 +151,7 @@ export function mountain(sb, base, person) {
    const pos=p=>[p.lat,p.lon];
    function clearMap(disconnected=false){
     if(!document.hidden){if(disconnected)nav?.update();else nav?.clear()}
-    map?.fire("ownfix",{fix:null});riders=[];plan?.riders([]);labels?.clearLayers();layer?.clearLayers();
+    plan?.clearDay();map?.fire("ownfix",{fix:null});riders=[];plan?.riders([]);labels?.clearLayers();layer?.clearLayers();
     q('#allgps').textContent='0';q('#allgps').setAttribute('aria-label','Grupo');q('#mypos').disabled=true;line?.remove();line=null;q('#riders').replaceChildren();q('#totals').replaceChildren();q('#seeTrack').hidden=true}
    function paint(data){
     current=data;
@@ -229,7 +229,7 @@ export function mountain(sb, base, person) {
     if(!geo){out.textContent='Sem cartografia. Volta a tentar com rede.';return}
     const report=analyse(points),tracks=report.tracks,clean=tracks.flat();
     if(clean.length<2){out.textContent='Ainda não há pontos precisos suficientes.';return}
-    summary(out,report,scores);q('#seeTrack').hidden=!map;q('#seeTrack').onclick=()=>requestAnimationFrame(()=>{sheet?.collapse();map?.invalidateSize();plan?.useGPS();if(line)fit([line.getBounds().getSouthWest(),line.getBounds().getNorthEast()])});
+    summary(out,report,scores);q('#seeTrack').hidden=!map;q('#seeTrack').onclick=()=>requestAnimationFrame(()=>{sheet?.collapse();if(plan?.day(tracks))return;map?.invalidateSize();plan?.useGPS();if(line)fit([line.getBounds().getSouthWest(),line.getBounds().getNorthEast()])});
     if(map&&clean.length){line=L.polyline(tracks,{color:'#51299b',weight:4,dashArray:'6 5'}).addTo(map);fit(clean);q('#totals').scrollIntoView({block:'nearest'})}
    }
    q('#pair').onclick=()=>run('pair');
