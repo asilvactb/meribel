@@ -83,12 +83,18 @@ export function routes(root,map,sheet,plan,people,me,person){
   read=Date.now();
  }
  const hint=t=>el('p',t,'route-note');
- const stop=()=>{hud.hide();plan.track([],0);plan.routeStep(null);map.routeHeights=[];map.fire('routechange');job++;check=deviation();lost=rerouting=false;sound.stop();root.classList.remove('in-route');caption.onclick=open;caption.hidden=true;layer.clearLayers();steps=[];active=false;index=0;launch.textContent='Percurso'};
+ const stop=()=>{hud.hide();plan.track([],0);plan.routeStep(null);map.routeHeights=[];map.fire('routechange');job++;check=deviation();lost=rerouting=false;sound.stop();root.classList.remove('in-route');caption.onclick=open;caption.hidden=true;layer.clearLayers();steps=[];active=false;index=0;launch.textContent='Para onde?'};
  function form(message=''){
   $('#map-content').scrollTop=0;
-  stop();box.replaceChildren(el('h3','Para onde vamos?'));
+  stop();box.replaceChildren(el('h3',to?'Confirmar destino':'Para onde vamos?'));
   const start=from?from.name+' · '+from.where:'A minha localização';
   box.append(button(start,()=>search(true),'route-place start'),button(to?to.name+' · '+to.where:'Escolher destino',()=>search(false),'route-place end'));
+  if(!to){
+   const entry=el('input','','destination-search');
+   entry.type='search';entry.placeholder='Amigos, pistas, restaurantes…';entry.setAttribute('aria-label','Procurar destino');
+   entry.oninput=()=>search(false,'',entry);
+   box.querySelector('.route-place.end').replaceWith(entry);
+  }
   if(message)box.append(hint(message));
   if(friend!=null&&to)box.append(hint('Encontro perto de '+person(friend)+'. Combina este ponto antes de sair. O destino fica fixo.'));
   if(to){
@@ -115,11 +121,14 @@ export function routes(root,map,sheet,plan,people,me,person){
   if(!point||dist(gps(p),point.pt)>150)return form('Sem estação ou restaurante a menos de 150 m. Escolhe um destino em conjunto.');
   friend=id;to=point;form(dist(gps(p),point.pt)<15?person(id)+' está perto deste ponto.':'A '+meters(dist(gps(p),point.pt))+' em linha reta de '+person(id)+'. O acesso pode ser diferente.');
  }
- function search(origin,kind=''){
-  const input=el('input'),list=el('div','','route-list');
+ function search(origin,kind='',existing=null){
+  const input=existing||el('input'),list=el('div','','route-list');
   input.type='search';input.placeholder='Pesquisar pelo nome';input.setAttribute('aria-label',input.placeholder);
   const title=origin?'Partida':kind||'Destino';
-  box.replaceChildren(button('‹  Voltar',()=>form()),el('h3',title),input,list);
+  if(existing){
+   for(const node of [...box.children])if(node!==input)node.remove();
+   input.before(button('‹  Voltar',()=>form()),el('h3',title));input.after(list);
+  }else box.replaceChildren(button('‹  Voltar',()=>form()),el('h3',title),input,list);
   if(origin)input.before(button('Usar a minha localização',()=>{from=null;form()}));
   let limit=15;
   function paint(){
@@ -132,13 +141,15 @@ export function routes(root,map,sheet,plan,people,me,person){
    const matches=catalog.filter(t=>(!kind||t.kind===kind)&&norm(t.name).includes(term)).sort((a,b)=>Number(norm(b.name).startsWith(term))-Number(norm(a.name).startsWith(term))||a.name.localeCompare(b.name));
    for(const t of matches.slice(0,limit)){
     const b=button(t.name,()=>{if(origin)from=t;else{to=t;friend=null}form()});
-    const alt=t.kind==='Remontes'?'Remonte · ':'';
+    const alt=({Remontes:'Remonte',Restaurantes:'Restaurante',Pistas:'Pista',Estâncias:'Estância'})[t.kind]+' · ';
     b.append(hint(alt+t.where));list.append(b);
    }
    if(matches.length>limit)list.append(button('Ver mais',()=>{limit+=30;paint()}));
    if(!list.childElementCount)list.append(hint(kind==='Grupo'?'Sem amigos a partilhar a localização.':'Sem resultados.'));
   }
+
   input.oninput=()=>{limit=15;paint()};paint();$('#map-content').scrollTop=0;
+  if(!existing&&!kind&&!origin)input.focus({preventScroll:true});
  }
  function focus(row){
   if(plan.geoFocus(row,active))return;
@@ -278,7 +289,7 @@ export function routes(root,map,sheet,plan,people,me,person){
   open();if(steps.length&&id==null)return;
   stop();const token=job;box.replaceChildren(hint('A abrir destinos…'));
   try{await load();if(token===job){if(id!=null){to=friend=null;meet(id)}else form()}}
-  catch{if(token===job)form('Sem acesso ao catálogo. Volta a abrir Percurso com rede.')}
+  catch{if(token===job)form('Sem acesso ao catálogo. Tenta novamente quando tiveres rede.')}
  }
  map.createPane('routePath').style.zIndex='450';launch.onclick=()=>start();
  root.addEventListener('route-run',onRun);
