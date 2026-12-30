@@ -1,6 +1,6 @@
-import {avatar} from './map-sheet.js?v=ski9';
-import {villages,valleyAt,houseSvg} from './orientation.js?v=ski9';
-import {stations} from './pistes.js?v=ski9';
+import {avatar} from './map-sheet.js?v=ski10';
+import {villages,valleyAt,houseSvg} from './orientation.js?v=ski10';
+import {stations} from './pistes.js?v=ski10';
 
 const lngLat=([y,x])=>[x,y];
 const collection=features=>({type:'FeatureCollection',features});
@@ -74,7 +74,7 @@ export function mountainView(root,leaf,sheet,onFail,pick){
   add('history',[]);
   map.addLayer({id:'day',type:'line',source:'history',paint:{'line-color':'#523099','line-width':4,'line-dasharray':[2,2]}});
   add('trip',[]);
-  for(const [id,w,color] of [['outline',10,'#fff'],['journey',6,'#6732bd']]){
+  for(const [id,w,color] of [['outline',10,'#fff'],['journey',6,'#f05a20']]){
    map.addLayer({id,type:'line',source:'trip',layout:{'line-join':'round','line-cap':'round'},paint:{'line-width':w,'line-color':color,'line-opacity':['case',['get','done'],.35,1]}});
   }
   add('names',villages.filter(t=>!['Méribel','Mottaret'].includes(t[0])).map(([name,y,x,h])=>feature('Point',[x,y],{name:name.toUpperCase()+'\n'+h+' m'})));
@@ -82,7 +82,7 @@ export function mountainView(root,leaf,sheet,onFail,pick){
   labels('names','names',{'text-size':15,'text-letter-spacing':.045,'text-padding':14,'text-allow-overlap':true},{'text-halo-width':2.5},11);
   labels('tops','high',{'text-size':12},{'text-color':'#623b1a'},11.5);
   labels('runs','ski',{'symbol-placement':'line','symbol-spacing':320,'text-size':12,'text-rotation-alignment':'map','text-pitch-alignment':'viewport'},{'text-color':['get','color']},12.4);
-  for(const [id,color] of [['up',ink],['down','#fff'],['way','#6732bd']]){
+  for(const [id,color] of [['up',ink],['down','#fff'],['way','#f05a20']]){
    const canvas=document.createElement('canvas');canvas.width=canvas.height=40;
    const c=canvas.getContext('2d');c.fillStyle=color;c.strokeStyle=id==='down'?ink:'#fff';c.lineWidth=3;c.lineJoin='round';
    c.beginPath();c.moveTo(6,5);c.lineTo(35,20);c.lineTo(6,35);c.lineTo(13,20);c.closePath();c.fill();c.stroke();
@@ -95,6 +95,10 @@ export function mountainView(root,leaf,sheet,onFail,pick){
   drawTrip();
  }
  function drawTrip(){
+  if(map.getLayer('tracks')){
+   for(const layer of ['tracks','cables','edge'])map.setPaintProperty(layer,'line-opacity',trip.length?.44:1);
+   for(const layer of ['up','down'])map.setLayoutProperty(layer,'visibility',trip.length?'none':'visible');
+  }
   map.getSource('trip')?.setData(collection(trip.map((r,i)=>feature('LineString',r.line.map(lngLat),{done:i<index}))));
  }
  const landmarks=[];
@@ -131,7 +135,7 @@ export function mountainView(root,leaf,sheet,onFail,pick){
   }
   for(const p of people){
    if(!inRange(p.pos))continue;
-   const el=document.createElement('button');el.className='alpine-person';el.append(avatar(p.name,p.photo));
+   const el=document.createElement('button');el.className='alpine-person'+(p.label==='Eu'?' self':'');el.append(avatar(p.name,p.photo));
    const span=document.createElement('span');span.textContent=p.label+(p.stale?' · antiga':'');el.append(span);
    el.onclick=e=>{e.stopPropagation();sheet.group()};marker(p.pos,el);
   }
