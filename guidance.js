@@ -13,7 +13,7 @@ export function gpx(rows){
 }
 export function pocket(rows,valid){
  const section=document.createElement('details');section.className='pocket';
- section.innerHTML='<summary>Ecrã bloqueado · OsmAnd</summary><p>Guarda o GPX e abre-o no OsmAnd. Escolhe Seguir percurso, mantém o traçado original e ativa os avisos de voz dos pontos de passagem. Desliga o recálculo por estrada. Testa o som com o ecrã bloqueado antes de sair.</p><p>Traçado fixo, sem atualização de fechos. O ficheiro inclui a partida e o destino. Para mudar de percurso, volta aqui e exporta de novo.</p><button type="button">Guardar percurso GPX</button>';
+ section.innerHTML='<summary>Ecrã bloqueado · OsmAnd</summary><p>Guarda o GPX e abre-o no OsmAnd. Escolhe Seguir percurso, mantém o traçado original e ativa os avisos de voz dos pontos de passagem. Desativa o ajuste automático às estradas e o recálculo por estrada. Testa o som com o ecrã bloqueado antes de sair.</p><p>Traçado fixo, sem atualização de fechos. O ficheiro inclui a partida e o destino. Para mudar de percurso, volta aqui e exporta de novo.</p><button type="button">Guardar percurso GPX</button>';
  section.querySelector('button').onclick=()=>{
   if(!valid()){section.querySelector('p').textContent='Confirma novamente o percurso e as aberturas antes de guardar.';return}
   const a=document.createElement('a');a.download='meribel.gpx';
