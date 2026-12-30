@@ -281,7 +281,8 @@ export function geometry(features,r){
 export function mapGuide(el,map,features,manual,planView){
  let focus=selected,mode='Seleção',p,highlight=focus,term='';
  selected='';
- if(focus){manual();planView?.focusGPS()}
+ let firstSelection=!!focus;
+ if(focus)manual();
  const layer=map&&L.layerGroup().addTo(map);
  if(map&&!map.getPane('guide'))map.createPane('guide').style.zIndex='390';
  function paint(){
@@ -345,6 +346,7 @@ export function mapGuide(el,map,features,manual,planView){
   map?.closePopup();
   if(!map){el.querySelector('.gd-info').append(' Mapa indisponível.');return}
   planView?.data(p.rows,detail,pick);
+  if(firstSelection&&active){firstSelection=false;planView?.choose(active)}
   planView?.suggest(mode==='Seleção'?p.picks:list);
   const drawn=mode==='Seleção'?[...p.rows]:list;
   for(const r of drawn.sort((a,b)=>Number(a===active)-Number(b===active))){

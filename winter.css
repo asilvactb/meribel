@@ -708,3 +708,9 @@ body:has(#v-montanha[data-page=montanha]:not([hidden])) #app :is(#top,#tabbar){d
 #peaks.regional .gd-badge{display:none}
 #app #v-montanha .ski-actions .map-search{justify-content:center}
 #peaks .valley-guide strong{font:650 15px/1.1 var(--sans)}
+.plan-friend{display:flex;align-items:center;justify-content:center;position:relative}
+.plan-friend .trip-face{width:38px;height:38px;flex-shrink:0;border:2px solid #fff;background:#193856;color:#fff;box-shadow:0 2px 6px #19344a55}
+.plan-friend .trip-face+.trip-face{margin-left:-13px}
+.plan-friend small{position:absolute;top:34px;background:#193856;color:#fff;padding:3px 8px;white-space:nowrap;max-width:96px;text-overflow:ellipsis;overflow:hidden;border-radius:12px;font:600 12px/1.2 var(--sans)}
+#app #v-montanha .map-switch button{padding-inline:11px}
+@media(max-width:370px){#app #v-montanha .map-switch button{padding-inline:7px;font-size:12px}#app #v-montanha .plan-caption{font-size:10px}}

@@ -1,12 +1,12 @@
-import {southCRS,orient,valleyGuide,housePoint,mountHome} from './orientation.js?v=ski7';
-import {terrain} from './relief.js?v=ski7';
-import {routes} from './route.js?v=ski7';
-import {panorama} from './panorama.js?v=ski7';
-import {mountSheet,riderLabels,profileControls,avatar} from './map-sheet.js?v=ski7';
-import {drawSlopes} from './pistes.js?v=ski7';
+import {southCRS,orient,valleyGuide,housePoint,mountHome} from './orientation.js?v=ski8';
+import {terrain} from './relief.js?v=ski8';
+import {routes} from './route.js?v=ski8';
+import {panorama} from './panorama.js?v=ski8';
+import {mountSheet,riderLabels,profileControls,avatar} from './map-sheet.js?v=ski8';
+import {drawSlopes} from './pistes.js?v=ski8';
 const winter=typeof document!=='undefined'&&document.documentElement.dataset.edition==='winter';
 import {busPanel,buildGrid,nearby,describe,analyse,summary,leaderboard} from './alpine.js?v=return1';
-import {mapGuide} from './guide.js?v=ski7';
+import {mapGuide} from './guide.js?v=ski8';
 let geoReady, features, stopMapGuide;
 async function ensureGeo(){
  if(!geoReady)geoReady=fetch('./trois-vallees.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{buildGrid(data);features=data}).then(()=>true).catch(()=>{geoReady=null;return false});
@@ -29,7 +29,8 @@ export function mountain(sb, base, person) {
  }
  function requestGroup(){groupRequested=true}
  function locate(){
-   plan?.useGPS();openMap?.();
+   openMap?.();if(plan?.frame()){groupRequested=false;return}
+   plan?.useGPS();
    if(current?.people.length){
     groupRequested=false;
     fit(current.people.map(p=>[p.lat,p.lon]));
@@ -169,6 +170,7 @@ export function mountain(sb, base, person) {
     map?.fire('ownfix',{fix:mine&&mine.acc>0&&mine.acc<=30&&Math.abs(Date.now()-Date.parse(mine.time))<60000?mine:null});
     q('#mypos').disabled=!mine;q('#allgps').disabled=false;
     q('#allgps').textContent=String(data.people.length);q('#allgps').setAttribute('aria-label','Ver grupo no mapa · '+data.people.length);
+    const wantGroup=groupRequested;
     if(data.people.length&&(auto||groupRequested)){
      groupRequested=false;auto=false;fit(data.people.map(pos));
     }
@@ -192,9 +194,9 @@ export function mountain(sb, base, person) {
       marker.on('click',()=>move(pos(p),17));
      }
      const name=person(p.id),photo=profiles?.photos.get(p.id);
-     riders.push({id:p.id,pos:pos(p),desc,label,name,photo,color,stale,
+     riders.push({id:p.id,acc:p.acc,lift:hit?.type==='lift',pos:pos(p),desc,label,name,photo,color,stale,
       feature:hit&&!hit.uncertain&&!stale?hit.name:null,locate:()=>move(pos(p),17)});
-     const b=document.createElement('button');b.append(avatar(name,photo),desc+' ›');const extra=document.createElement('span');extra.textContent=piste;extra.className='snow-note';b.append(extra);b.onclick=()=>move(pos(p),17);q('#riders').append(b);
+     const b=document.createElement('button');b.append(avatar(name,photo),desc+' ›');const extra=document.createElement('span');extra.textContent=piste;extra.className='snow-note';b.append(extra);b.onclick=()=>{if(!plan?.frame(p.id))move(pos(p),17)};q('#riders').append(b);
      if(nav&&p.id!==me){
       const meet=document.createElement('button');meet.className='plan-jump';meet.textContent='Ir ter com '+label;
       meet.onclick=e=>{e.stopPropagation();nav.start(p.id)};q('#riders').append(meet);
@@ -205,7 +207,7 @@ export function mountain(sb, base, person) {
      }
     }
     if(!data.people.length)q('#riders').textContent='Sem posições recentes do grupo.';
-    renderLabels();nav?.update();
+    renderLabels();if(wantGroup&&riders.length)plan?.frame();nav?.update();
    }
    async function run(action='read'){
     if(session!==id)return;if(lock){if(action!=='read')setTimeout(()=>run(action),400);return;}
@@ -236,7 +238,7 @@ export function mountain(sb, base, person) {
    q('#stop').onclick=()=>run('stop');
    q('#erase').onclick=()=>{if(confirm('Apagar o teu percurso e terminar a sessão? Para retirar resumos publicados usa a opção na classificação.'))run('erase')};
    q('#area').onclick=()=>{if(plan?.active())plan.reset();else{move(home,13);align?.()}};
-   q('#mypos').onclick=()=>{const p=current?.people.find(p=>p.id===me);if(p)move(pos(p),17)};
+   q('#mypos').onclick=()=>{const p=current?.people.find(p=>p.id===me);if(p&&!plan?.frame(p.id))move(pos(p),17)};
    q('#allgps').onclick=()=>{if(current?.people.length)locate();else sheet?.group()};
    q('#trail').onclick=()=>run('trail');
    root.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{const field=q('#'+b.dataset.copy);try{await navigator.clipboard.writeText(field.value);b.textContent='Copiado ✓'}catch{field.select()}});
