@@ -531,3 +531,59 @@ body:has(#v-montanha[data-page=montanha]:not([hidden])) #app :is(#top,#tabbar){d
 #app #v-montanha .gd [hidden]{display:none}
 #app #v-montanha .piste-plan .leaflet-popup-content button{text-align:center}
 #app #v-montanha .gd-modes button{text-align:center;justify-content:center}
+#app #v-montanha .map-shortcuts .route-go{background:#19334e;color:#fff;padding-inline:14px;margin-left:auto}
+#app #v-montanha .map-shortcuts .map-search{margin-inline:7px}
+#app #v-montanha .map-shortcuts select.map-zones{max-width:31vw}
+#app #v-montanha .map-shortcuts #area{padding-inline:10px}
+#app .route-panel{display:grid;gap:10px;background:white;padding:18px;border-radius:20px;min-width:0}
+#app .route-panel h3{margin:4px 0 8px;font:30px/1.12 Georgia,serif;letter-spacing:-.04em}
+#app .route-panel h4{margin:15px 0 0;font:21px Georgia}
+#app .route-panel button,#app .route-panel input{min-height:46px;color:#1b3653;font-size:16px;text-align:left;width:100%;padding:8px 0;white-space:normal}
+#app .route-panel :is(input,button.route-place){padding:12px 14px;background:#f2f4f6;border-radius:12px}
+.route-place:before{display:block;color:#546476;font:600 10px var(--sans);text-transform:uppercase;letter-spacing:.13em;margin-bottom:5px}
+.route-place.start:before{content:'De'}
+.route-place.end:before{content:'Para'}
+#app .route-panel button.route-primary{background:#19334e;color:white;border-radius:13px;text-align:center;padding:12px}
+#app .route-panel .route-note{font:400 14px/1.45 var(--sans);color:#516376;margin:2px 0}
+#app .route-panel :is(.route-kind,.route-step),#app .route-list button{border-bottom:1px solid #e4e6eb}
+.route-pin{background:#152c43;border:2px solid white;color:white;text-align:center;border-radius:50%;font:bold 14px/24px sans-serif}
+#app .turn-card{position:absolute;top:calc(var(--top) + 60px);left:50%;transform:translateX(-50%);background:#19334e;color:white;max-width:380px;width:78%;border-radius:16px;min-height:52px;padding:12px;box-shadow:0 6px 18px #12253a30;font-size:16px}
+#app .map-sheet{z-index:5}
+#app #tabbar a.on:not([data-v=montanha]){background:#e8edf2;border:0;box-shadow:none;border-radius:14px}
+#app #tabbar a.on:before{display:none}
+#app .view .winter-back{min-height:44px;display:inline-flex;align-items:center;padding:0}
+#app .travel-set h3,#app #v-plano .day h4{font:500 11px/1.3 var(--sans);text-transform:uppercase;letter-spacing:.14em;color:#526174;margin:6px 0 10px}
+#app #v-mais .snow-title{height:150px}
+#app #v-mais .snow-title small{color:#fff2df;letter-spacing:.12em}
+#app #v-mais .snow-menu a{min-height:55px}
+#app .trip-band,#app #v-plano .day-top,#app #v-mala .block-head{
+ display:grid;gap:6px;color:white;background:linear-gradient(95deg,#0d213dea,#17283545),var(--alps) center 52%/cover;border-radius:17px;padding:20px}
+#app .trip-band strong{font:36px Georgia;letter-spacing:-.04em}
+#app .trip-band small{letter-spacing:.14em;font:600 11px var(--sans);color:#ffe6c8;text-transform:uppercase}
+#app .trip-band span{font-size:14px}
+#app #v-plano .winter-tabs button{font-size:19px;display:grid;place-items:center;gap:3px;padding:8px 0}
+#app #v-plano .winter-tabs small{font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+#app #v-plano .day-top,#app #v-mala .block-head{margin:-12px -12px 16px;grid-template-columns:auto 1fr;align-items:center;gap:16px;min-height:104px}
+#app #v-plano .day-top *,#app #v-mala .block-head *{color:white}
+#app #v-mala .block-head span{text-align:right;font-size:18px}
+#app #v-mala .bar.big{height:6px;border-radius:9px}
+#app .case-owner{display:flex;align-items:center;gap:15px}
+#app .case-owner select{flex:1}
+#app .case-owner select,#app .guide-filter,#app #v-plano .add-row :is(input,select){min-height:48px;border-radius:12px;background:white;padding:10px 12px;font-size:16px;border:1px solid #d5dadf}
+#app .pack-filter{min-height:44px;color:#23486c;font-weight:500;font-size:14px}
+#app #v-mala .row .tick,#app #v-mala .row .x{min-height:44px;min-width:44px}
+#app #v-viagem .stay .trip-grid{margin-top:16px}
+#app .home-route{display:flex;align-items:center;gap:10px;min-height:50px;padding:10px 14px;background:#1f3650;color:white;border-radius:12px;margin-top:10px}
+#app .home-route svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.55}
+#app .home-route span{margin-left:auto}
+#app .route-panel h3{text-transform:none}
+#app .route-panel button.route-kind,#app .route-panel .route-step{border:0;border-radius:12px;background:#f2f4f6;padding:12px 15px}
+#app .route-panel .route-step{border-left:4px solid #365573}
+#app .route-list button{display:block}
+#app #v-info [hidden],#app #v-mala [hidden]{display:none}
+#app .in-route .turn-card{left:auto;right:14px;transform:none;width:calc(100% - 86px);text-align:center}
+#app #v-viagem .stay-in .link{display:inline-flex;min-height:44px;align-items:center;padding:0 10px}
+#app #v-mala .block-head{background:linear-gradient(95deg,#172e46ed,#172e46aa),var(--village) center 60%/cover}
+#app #v-despesas .trip-band{background:linear-gradient(95deg,#10263ce8,#263e5c4d),url('https://images.unsplash.com/photo-1551036359-aaa8fdf6314b?auto=format&fit=crop&w=850&q=90') center 53%/cover}
+#app #v-mala .case-owner select{appearance:auto}
+@media(max-width:365px){#app #v-montanha .map-shortcuts .route-go{padding:0 9px;font-size:13px}#app #v-montanha .map-shortcuts select.map-zones{font-size:14px;padding:0 4px;max-width:29vw}}
