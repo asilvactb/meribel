@@ -587,3 +587,18 @@ body:has(#v-montanha[data-page=montanha]:not([hidden])) #app :is(#top,#tabbar){d
 #app #v-despesas .trip-band{background:linear-gradient(95deg,#10263ce8,#263e5c4d),url('https://images.unsplash.com/photo-1551036359-aaa8fdf6314b?auto=format&fit=crop&w=850&q=90') center 53%/cover}
 #app #v-mala .case-owner select{appearance:auto}
 @media(max-width:365px){#app #v-montanha .map-shortcuts .route-go{padding:0 9px;font-size:13px}#app #v-montanha .map-shortcuts select.map-zones{font-size:14px;padding:0 4px;max-width:29vw}}
+.summit{position:relative;display:grid;place-items:center;gap:2px;background:#19344e;color:white;font:600 12px/1.1 var(--sans);border:1.5px solid white;padding:6px 5px;border-radius:11px;box-shadow:0 2px 6px #19344e40;white-space:nowrap}
+.summit small{font:500 11px/1.2 var(--sans);max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.summit.low{color:#19344e;background:white;border-color:#19344e}
+.summit:after{content:'';position:absolute;top:100%;border:6px solid transparent;border-top:8px solid #19344e}
+#app .route-panel .alt-profile{background:#f1f5f8;border-radius:14px;padding:12px}
+.alt-profile div{display:flex;justify-content:space-between;font:500 13px var(--sans);color:#183755}
+.alt-profile svg{width:100%;display:block;margin:6px 0}
+.alt-profile div:last-child span:first-child{color:#97461a}
+.alt-profile div:last-child span:last-child{color:#125d91}
+#app .route-panel .sound-toggle,#app .route-panel .pocket button{background:#e8eff6;padding:12px;border-radius:12px;text-align:center}
+#app .route-panel .pocket summary{font-weight:600;min-height:44px}
+#app .route-panel .pocket p{font-size:14px;line-height:1.45;margin:10px 0}
+.summit.under:after{top:auto;bottom:100%;border:6px solid transparent;border-bottom:8px solid #19344e}
+#peaks .route-pin{line-height:20px;font-size:12px}
+#app .route-panel .sound-toggle+button{text-align:center;border:1px solid #dde4ee;border-radius:12px}

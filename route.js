@@ -1,3 +1,4 @@
+import {voice,cue,profile,pocket,deviation} from './guidance.js?v=ski6';
 const api='https://api.itinemap.com/app/44/',grades={70:'Verde',71:'Azul',72:'Vermelha',73:'Preta'};
 const xy=p=>[p[1],p[0]],dist=(a,b)=>Math.hypot((a[0]-b[0])*111200,(a[1]-b[1])*78100);
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
@@ -26,10 +27,11 @@ export function stepsOf(details,tracks,lifts){
   if(!line||line.length<2||(!link&&!source)||line.some(p=>!p.every(Number.isFinite)))throw Error('Traçado incompleto. Escolhe outro percurso.');
   const kind=link?'Ligação':lift?'Remonte':grades[source.level]||'Pista';
   const name=link?'Seguir a sinalização':source.name.trim();
+  const heights=s.coordinates.coordinates.map(c=>c[2]);
   const prev=rows.at(-1);
   if(prev&&prev.source===source&&prev.kind===kind&&dist(prev.line.at(-1),line[0])<5){
-   prev.length+=s.length;prev.line.push(...line);
-  }else rows.push({kind,name,line,length:s.length,source,link,lift});
+   prev.length+=s.length;prev.line.push(...line);prev.heights.push(...heights);
+  }else rows.push({heights,kind,name,line,length:s.length,source,link,lift});
  }
  if(!rows.length)throw Error('Não há etapas entre estes pontos.');
  return rows;
@@ -37,7 +39,10 @@ export function stepsOf(details,tracks,lifts){
 export function routes(root,map,sheet,plan,people,me,person){
  const $=s=>root.querySelector(s),box=$('.route-panel'),launch=$('.route-go');
  const layer=L.layerGroup().addTo(map);
- let refreshing=false;
+ const sound=voice();
+ let refreshing=false,rerouting=false,check=deviation(),lost=false;
+ const announce=text=>{caption.textContent=text;sound.say(text)};
+
  let catalog=[],tracks=[],lifts=[],read=0,from=null,to=null,steps=[],active=false,index=0,job=0,expires=0,friend=null;
  const el=(tag,text='',cls='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e};
  const button=(text,fn,cls='')=>{const b=el('button',text,cls);b.type='button';b.onclick=fn;return b};
@@ -57,6 +62,7 @@ export function routes(root,map,sheet,plan,people,me,person){
   tracks=a;lifts=b;catalog=[];
   function add(r,kind,p,where){
    if(!p?.coordinates||!r.name)return;
+   if(kind==='Remontes'&&p.coordinates[2]>0)where=(where==='Partida'?'Base':'Topo')+' · '+Math.round(p.coordinates[2])+' m';
    catalog.push({name:r.name.trim(),kind,where,pt:xy(p.coordinates),id:kind+r.id+where});
   }
   for(const r of b){add(r,'Remontes',r.start,'Partida');add(r,'Remontes',r.end,'Chegada')}
@@ -65,7 +71,7 @@ export function routes(root,map,sheet,plan,people,me,person){
   read=Date.now();
  }
  const hint=t=>el('p',t,'route-note');
- const stop=()=>{job++;root.classList.remove('in-route');caption.onclick=open;caption.hidden=true;layer.clearLayers();steps=[];active=false;index=0;launch.textContent='Percurso'};
+ const stop=()=>{map.routeHeights=[];map.fire('routechange');job++;check=deviation();lost=rerouting=false;sound.stop();root.classList.remove('in-route');caption.onclick=open;caption.hidden=true;layer.clearLayers();steps=[];active=false;index=0;launch.textContent='Percurso'};
  function form(message=''){
   $('#map-content').scrollTop=0;
   stop();box.replaceChildren(el('h3','Para onde vamos?'));
@@ -117,12 +123,17 @@ export function routes(root,map,sheet,plan,people,me,person){
   map.fitBounds(row?row.line:steps.flatMap(s=>s.line),{paddingTopLeft:[32,170],paddingBottomRight:[32,205],maxZoom:17,animate:false});
  }
  function draw(){
+  map.routeHeights=steps.filter(s=>s.lift&&!s.link&&s.heights[0]>0&&s.heights.at(-1)>0).map(s=>[s.name,[...s.line[0],s.heights[0]],[...s.line.at(-1),s.heights.at(-1)]]);
+  map.fire('routechange');
   layer.clearLayers();
   steps.forEach((s,i)=>{
    const color=s.link?'#4a5360':s.lift?'#172939':'#006aa9';
    for(const [weight,ink] of [[10,'white'],[6,color]])L.polyline(s.line,{color:ink,weight,opacity:active&&i<index?.35:.96,dashArray:s.link?'3 7':null,interactive:false,pane:'routePath'}).addTo(layer);
   });
-  for(const [label,p] of [['A',steps[0].line[0]],['B',steps.at(-1).line.at(-1)]])L.marker(p,{icon:L.divIcon({className:'route-pin',html:label,iconSize:[28,28]})}).addTo(layer);
+  for(const [label,p,h] of [['A',steps[0].line[0],steps[0].heights[0]],['B',steps.at(-1).line.at(-1),steps.at(-1).heights.at(-1)]]){
+   const icon=L.divIcon({className:'route-pin',html:label,iconSize:[24,24]});
+   L.marker(p,{icon,interactive:false,keyboard:false}).addTo(layer);
+  }
  }
  const safe=s=>s.link||s.source.opened===true&&(!s.source.openingHour||clock()>=s.source.openingHour)&&(!s.source.closingHour||clock()<s.source.closingHour);
  function show(preview){
@@ -133,6 +144,11 @@ export function routes(root,map,sheet,plan,people,me,person){
   }
   box.replaceChildren(button('‹  Alterar percurso',()=>form()),el('h3',to.name),hint((preview?'Simulação · ignora fechos':'Itinemap · '+(available?'aberturas consultadas':'abertura por confirmar'))+' · '+meters(steps.reduce((n,r)=>n+r.length,0))));
   box.append(hint((from?from.name+' · '+from.where:'Posição GPS')+' → '+to.name+' · '+to.where));
+  const chart=profile(steps);if(chart)box.append(chart);
+  if(active||available){
+   box.append(sound.control,button(active?'Repetir indicação':'Testar voz',()=>{if(sound.control.getAttribute('aria-pressed')==='false')sound.control.click();sound.say(active&&usable(own())&&!lost&&!rerouting&&distanceToLine(gps(own()),steps[index].line)<=60?cue(steps[index]):active?'Verifica o percurso e a posição.':'Teste de voz. Segue a sinalização da estância.',true)}));
+   if(!active)box.append(hint('O recálculo automático envia a tua posição ao Itinemap em caso de desvio. Mantém a página visível para ouvir os avisos.'));
+  }
   if(active)box.append(button('Retomar no mapa',()=>focus(steps[index]),'route-primary'),button('Terminar navegação',()=>form()));
   else if(available)box.append(button('Começar navegação',()=>{
    const p=own();
@@ -141,9 +157,11 @@ export function routes(root,map,sheet,plan,people,me,person){
    active=true;root.classList.add('in-route');show(false);focus(steps[0]);update();
   },'route-primary'));
   else box.append(hint('Navegação indisponível. Confirma os horários e as ligações antes de sair.'));
+  if(available||active)box.append(pocket(steps,()=>!lost&&!rerouting&&Date.now()<expires&&steps.every(safe)));
   box.append(button('Ver traçado no GPS',()=>focus()),hint('Segue sempre a sinalização da estância. As ligações e os extremos do traçado são aproximados.'));
   steps.forEach((s,i)=>{
    const b=button((i+1)+'   '+s.name,()=>focus(s),'route-step');
+   if(!s.link&&s.heights[0]>0&&s.heights.at(-1)>0)b.append(hint((s.lift?'Base ':'Topo ')+Math.round(s.heights[0])+' m → '+(s.lift?'topo ':'base ')+Math.round(s.heights.at(-1))+' m'));
    b.append(hint(s.kind+' · '+meters(s.length)+(active&&i===index?' · Agora':'')));box.append(b);
   });
   $('#map-content').scrollTop=0;
@@ -154,16 +172,36 @@ export function routes(root,map,sheet,plan,people,me,person){
    await load();if(id!==job)return;
    if(friend!=null){const p=people().find(p=>p.id===friend);if(!usable(p)||dist(gps(p),to.pt)>150){to=friend=null;return form('Posição alterada ou indisponível. Volta a escolher o amigo.')}}
    if(!from&&!usable(own()))return form('Escolhe uma partida ou liga o Traccar com uma posição recente e precisa.');
-   const point=([lat,lng])=>({lat,lng});
-   const data=await get('itineraries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({from:point(from?.pt||gps(own())),to:point(to.pt),config:{favorizeTracks:false,coordinates:true,duration:true,altitude:true,statistics:true,realtime:!preview,openedScheduled:false,authorizeReverseLift:false}})});
+   const data=await itinerary(from?.pt||gps(own()),preview);
    if(id!==job)return;
    const details=data.itineraries?.[0]?.details;
    if(!details)return form('Sem percurso disponível nestas condições. Tenta outro destino ou consulta a pré-visualização.');
    steps=stepsOf(details,tracks,lifts);expires=read+300000;draw();launch.textContent='Etapas';show(preview);
   }catch(e){if(id===job)form(e.message?.startsWith('Sem ligação')?e.message:'Não foi possível confirmar o percurso. Verifica a rede ou muda de destino.')}
  }
+ async function itinerary(origin,preview){
+   const point=([lat,lng])=>({lat,lng});
+   const data=await get('itineraries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({from:point(origin),to:point(to.pt),config:{favorizeTracks:false,coordinates:true,duration:true,altitude:true,statistics:true,realtime:!preview,openedScheduled:false,authorizeReverseLift:false}})});
+   return data;
+ }
+ async function reroute(p){
+  const token=job;rerouting=true;lost=true;
+  announce('Fora do percurso. A recalcular.');
+  try{
+   const data=await itinerary(gps(p),false);
+   if(token!==job||!active)return;
+   const route=stepsOf(data.itineraries?.[0]?.details,tracks,lifts);
+   const live=own();
+   if(!usable(live)||document.hidden||Date.now()>=expires||!route.every(safe)||distanceToLine(gps(live),route[0].line)>55)throw Error();
+   from=null;steps=route;index=0;lost=false;draw();show(false);focus(steps[0]);
+   sound.say('Percurso atualizado. '+cue(steps[0]));
+   caption.textContent='Novo percurso · '+steps[0].name;
+  }catch{
+   if(token===job&&active)announce('Sem alternativa confirmada. Para em segurança e verifica o mapa.');
+  }finally{if(token===job)rerouting=false}
+ }
  function update(){
-  if(!active||document.hidden)return;
+  if(!active||document.hidden||rerouting)return;
   if(Date.now()-read>=120000&&!refreshing){
    const token=job;refreshing=true;
    load().then(()=>{
@@ -173,11 +211,11 @@ export function routes(root,map,sheet,plan,people,me,person){
    }).catch(()=>{}).finally(()=>{refreshing=false});
   }
   const p=own();
-  if(Date.now()>=expires||!steps.slice(index).every(safe)){form('Confirma novamente as aberturas para continuar.');open();return}
+  if(Date.now()>=expires||!steps.slice(index).every(safe)){form('Confirma novamente as aberturas para continuar.');sound.say('Navegação interrompida. Confirma as aberturas.');open();return}
   caption.hidden=false;
-  if(!usable(p)){caption.textContent='Em pausa · Verifica o GPS';return}
+  if(!usable(p)){announce('Em pausa. Verifica o GPS.');return}
   const pos=gps(p);
-  if(index>=steps.length-2&&dist(pos,steps.at(-1).line.at(-1))<25){active=false;caption.textContent='Perto do destino · Terminar';caption.onclick=()=>{form();caption.onclick=open};box.replaceChildren(el('h3','Perto do destino'),button('Terminar',()=>form(),'route-primary'));return}
+  if(index>=steps.length-2&&dist(pos,steps.at(-1).line.at(-1))<25){active=false;sound.say('Estás perto do destino.');caption.textContent='Perto do destino · Terminar';caption.onclick=()=>{form();caption.onclick=open};box.replaceChildren(el('h3','Perto do destino'),button('Terminar',()=>form(),'route-primary'));return}
   let next=index;
   for(let i=index;i<Math.min(index+3,steps.length);i++){
    const d=distanceToLine(pos,steps[i].line);
@@ -185,9 +223,20 @@ export function routes(root,map,sheet,plan,people,me,person){
   }
   if(next!==index){index=next;draw();show(false);focus(steps[index])}
   const s=steps[index];
-  const off=distanceToLine(pos,s.line)>55;
-  caption.onclick=()=>{if(off){from=null;form('Fora do traçado. Para em segurança antes de recalcular.')}open()};
-  caption.textContent=off?'Fora do traçado · Rever percurso':(index+1)+' / '+steps.length+'   '+s.kind+' · '+s.name;
+  const distance=distanceToLine(pos,s.line);
+  caption.onclick=open;
+  if(check(Date.parse(p.time),distance,Date.now())){reroute(p);return}
+  if(distance>60||lost&&distance>40){
+   if(!lost)announce('Possível desvio. A confirmar posição.');
+   else if(!caption.textContent.startsWith('Sem alternativa'))announce('Fora do percurso. Aguarda em segurança.');
+   return;
+  }
+  lost=false;
+  const following=steps.slice(index+1).find(r=>!r.link);
+  const soon=following&&dist(pos,s.line.at(-1))<100;
+  const text=cue(s)+(soon?' A seguir, '+cue(following):'');
+  caption.textContent=(index+1)+' / '+steps.length+' · '+s.kind+' · '+s.name+(soon?' → '+following.name:'');
+  sound.say(text);
  }
  async function start(id){
   open();if(steps.length&&id==null)return;
@@ -208,5 +257,5 @@ export function routes(root,map,sheet,plan,people,me,person){
   }catch{if(token===job)form('Sem acesso ao catálogo.')}
  }
  const timer=setInterval(update,5000);
- return {start,update,clear(){stop();friend=to=from=null;box.replaceChildren(hint('Volta a abrir Percurso para atualizar o GPS.'))},destroy(){root.removeEventListener('route-run',onRun);root.classList.remove('in-route');job++;clearInterval(timer);layer.remove()}};
+ return {start,update,clear(){stop();friend=to=from=null;box.replaceChildren(hint('Volta a abrir Percurso para atualizar o GPS.'))},destroy(){sound.destroy();root.removeEventListener('route-run',onRun);root.classList.remove('in-route');job++;clearInterval(timer);layer.remove()}};
 }

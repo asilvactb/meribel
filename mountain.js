@@ -1,10 +1,10 @@
-import {routes} from './route.js?v=ski5';
-import {panorama} from './panorama.js?v=ski5';
-import {mountSheet,riderLabels,profileControls,avatar} from './map-sheet.js?v=ski5';
-import {drawSlopes} from './pistes.js?v=ski5';
+import {routes} from './route.js?v=ski6';
+import {panorama} from './panorama.js?v=ski6';
+import {mountSheet,riderLabels,profileControls,avatar} from './map-sheet.js?v=ski6';
+import {drawSlopes} from './pistes.js?v=ski6';
 const winter=typeof document!=='undefined'&&document.documentElement.dataset.edition==='winter';
 import {busPanel,buildGrid,nearby,describe,analyse,summary,leaderboard} from './alpine.js?v=return1';
-import {mapGuide} from './guide.js?v=ski5';
+import {mapGuide} from './guide.js?v=ski6';
 let geoReady, features, stopMapGuide;
 async function ensureGeo(){
  if(!geoReady)geoReady=fetch('./trois-vallees.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{buildGrid(data);features=data}).then(()=>true).catch(()=>{geoReady=null;return false});
@@ -133,8 +133,8 @@ export function mountain(sb, base, person) {
    }
    initMap();
    const pos=p=>[p.lat,p.lon];
-   function clearMap(){
-    if(!document.hidden)nav?.clear();
+   function clearMap(disconnected=false){
+    if(!document.hidden){if(disconnected)nav?.update();else nav?.clear()}
     riders=[];plan?.riders([]);labels?.clearLayers();layer?.clearLayers();
     q('#allgps').textContent='Grupo';q('#mypos').disabled=true;line?.remove();line=null;q('#riders').replaceChildren();q('#totals').replaceChildren();q('#seeTrack').hidden=true}
    function paint(data){
@@ -198,7 +198,7 @@ export function mountain(sb, base, person) {
      paint(data);
      if(action==='trail'){geo=await ensureGeo();if(session===id)draw(data.trail);}
     }catch{
-     if(id===session){clearMap();current=null;q('#allgps').disabled=false;q('.snow-status').textContent='Sem confirmação do servidor. Verifica a ligação e tenta novamente.'}
+     if(id===session){current=null;clearMap(true);q('#allgps').disabled=false;q('.snow-status').textContent='Sem confirmação do servidor. Verifica a ligação e tenta novamente.'}
     }finally{if(session===id)lock=false}
    }
    function draw(points){
