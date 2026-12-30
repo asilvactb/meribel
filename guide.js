@@ -290,7 +290,7 @@ export function mapGuide(el,map,features,manual,planView){
   const active=p.rows.find(r=>r.key===focus);
   if(active&&!list.includes(active))list.push(active);
   el.innerHTML=heading(p)+`<div class="gd-modes">${['Seleção','Planos','Cuidados','Preparadas','Todas','Ocultar'].map(m=>`<button aria-pressed="${mode===m}">${m}</button>`).join('')}</div>
-  ${searchBox}<select aria-label="Localizar pista"></select>
+  ${searchBox}
   <div class="gd-info">${active?detail(active):list.length?list.length+' percursos destacados. Toca numa pista para consultar a nota.':mode==='Ocultar'?'Destaques ocultos.':'Sem sugestões neste momento. Escolhe uma pista para consultar.'}</div>
   <p class="gd-meta gd-scale"><b>8–10</b> · <b>5–7</b> · <b>0–4</b> · Sem nota · Notas · ponto = início aproximado</p>
   <div class="gd-meta">${mode==='Preparadas'?'Vermelhas e pretas abertas, preparadas em todos os troços. ':''}${note(p)}<br>${links}</div>${method}`;
@@ -299,30 +299,63 @@ export function mapGuide(el,map,features,manual,planView){
    const extra=document.createElement('details');
    extra.innerHTML='<summary>Estado, fontes e critérios</summary>';
    const modes=el.querySelector('.gd-modes'),scale=el.querySelector('.gd-scale');
-   const search=el.querySelector('input'),choose=el.querySelector('select');
-   el.prepend(search,choose,modes,info,scale);
+   const search=el.querySelector('input');
+   el.prepend(search,modes,info,scale);
    while(scale.nextElementSibling)extra.append(scale.nextElementSibling);
    el.append(extra);
   }
-  const select=el.querySelector('select'),input=el.querySelector('input');
+  const input=el.querySelector('input');
+  const results=document.createElement('div');
+  results.className='run-results';results.setAttribute('aria-label','Resultados de pistas');
+
+  el.querySelector('.gd-modes').after(results);
+  let count=6;
   function options(){
-   const rows=p.rows.filter(r=>match(r,term)).sort(rank);
-   select.innerHTML=`<option value="">${rows.length?rows.length+' percursos · escolher pista':'Sem resultados'}</option>`+rows.map(r=>`<option value="${r.key}">${mark(r)} · ${r.name} · ${r.area} · ${r.grade} · ${r.status}</option>`).join('');
-   if(rows.includes(active))select.value=focus;
+   const searching=!!term.trim();
+   const matches=(searching?p.rows:mode==='Seleção'?p.picks:list).filter(r=>match(r,term)).sort(rank);
+   if(searching)matches.sort((a,b)=>Number(norm(b.name).startsWith(norm(term)))-Number(norm(a.name).startsWith(norm(term))));
+   el.querySelector('.gd-info').hidden=searching;
+   el.querySelector('.gd-modes').hidden=searching;
+   el.querySelector('.gd-scale').hidden=searching;
+   results.replaceChildren();
+   const hint=document.createElement('p');hint.setAttribute('role','status');
+   hint.textContent=searching?(matches.length?matches.length+(matches.length===1?' resultado':' resultados'):'Sem resultados. Tenta outro nome ou zona.'):mode==='Seleção'?'Pistas do dia':mode;
+   if(matches.length||searching)results.append(hint);
+   for(const r of matches.slice(0,count)){
+    const row=document.createElement('button'),title=document.createElement('span'),sub=document.createElement('small'),rating=document.createElement('b');
+    title.textContent=r.name;
+    sub.textContent=[r.area,r.grade,r.status].filter(Boolean).join(' · ');
+    rating.textContent=mark(r);title.append(sub);row.append(title,rating);
+    row.onclick=()=>pick(r);
+    results.append(row);
+   }
+   if(matches.length>count){
+    const more=document.createElement('button');more.className='more-runs';more.textContent='Ver mais pistas';
+    more.onclick=()=>{count+=15;options()};results.append(more);
+   }
   }
-  input.value=term;input.oninput=()=>{term=input.value;options()};options();
-  select.onchange=()=>{focus=highlight=select.value;paint();planView?.choose(p.rows.find(r=>r.key===focus))};
-  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{mode=b.textContent;term=focus=highlight='';paint()});
+  function pick(row){
+   if(!row)return;
+   input.blur();manual();term='';focus=highlight=row.key;
+   paint();planView?.choose(row);
+  }
+  input.value=term;input.oninput=()=>{term=input.value;count=6;options()};options();
+  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();results.querySelector('button')?.click()}};
+  el.querySelectorAll('.gd-modes button').forEach(b=>b.onclick=()=>{mode=b.textContent;term=focus=highlight='';paint()});
   map?.closePopup();
   if(!map){el.querySelector('.gd-info').append(' Mapa indisponível.');return}
+  planView?.data(p.rows,detail,pick);
+  planView?.suggest(mode==='Seleção'?p.picks:list);
   const drawn=mode==='Seleção'?[...p.rows]:list;
   for(const r of drawn.sort((a,b)=>Number(a===active)-Number(b===active))){
    const paths=features?geometry(features,r):[];
    const color=r.score==null?'#667480':r.score>=8?(winter?'#234b8c':'#096451'):r.score>=5?'#a35009':'#942948';
    if(!paths.length&&!list.includes(r))continue;
    const opts={pane:'guide',color:'#152754',weight:r===active?11:8,opacity:r===active?.47:.19,dashArray:'2 7'};
-   const path=paths.length?L.polyline(paths,{...opts,interactive:false,opacity:(mode==='Todas'&&r!==active)||!list.includes(r)?0:opts.opacity}).addTo(layer):null;
-   const target=path?L.polyline(paths,{pane:'guide',weight:15,opacity:0}).addTo(layer):
+   const drawnPath=paths.length>0;
+   if(drawnPath&&list.includes(r)&&(mode!=='Todas'||r===active))L.polyline(paths,{...opts,interactive:false}).addTo(layer);
+   const path=drawnPath?L.polyline(paths,{pane:'guide',weight:18,opacity:0}).addTo(layer):null;
+   const target=path||
      L.circleMarker(r.start.slice(0,2),{pane:'guide',radius:r===active?10:6,color:'#fff',weight:2,fillColor:color,fillOpacity:1}).addTo(layer);
    const badge=()=>{
     if(!path)return r.start.slice(0,2);
@@ -333,7 +366,7 @@ export function mapGuide(el,map,features,manual,planView){
     L.tooltip({permanent:true,direction:'top',className:'gd-badge',offset:[0,-6]}).setLatLng(badge()).setContent(r.name+' · '+mark(r)).addTo(layer);
    }
    target.on('click',e=>{
-    manual();focus=r.key;term=input.value='';options();select.value=focus;
+    manual();focus=r.key;term=input.value='';options();
     el.querySelector('.gd-info').innerHTML=detail(r);
     L.popup({maxWidth:Math.min(245,map.getSize().x-65),maxHeight:Math.max(80,map.getSize().y-280),autoPanPaddingTopLeft:[15,80],autoPanPaddingBottomRight:[15,140]}).setLatLng(e.latlng).setContent(detail(r)).openOn(map);
    });
@@ -348,5 +381,5 @@ export function mapGuide(el,map,features,manual,planView){
  function detail(r){
   return `<strong>${r.name} · ${mark(r)}</strong><br>${r.area} · ${r.state}<br>${r.why}<br>${r.reason?r.reason+'. ':''}${r.note|| (r.flat?'Pouco declive médio no troço principal.':'')}<br><span class="gd-meta">${r.stats}<br>${r.weather}</span>`;
  }
- return subscribe(el,data=>{p=data;planView?.data(p.rows,detail);paint()});
+ return subscribe(el,data=>{p=data;paint()});
 }

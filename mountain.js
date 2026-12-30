@@ -1,9 +1,9 @@
-import {panorama} from './panorama.js?v=plan3';
-import {mountSheet,riderLabels,profileControls,avatar} from './map-sheet.js?v=map2';
-import {drawSlopes} from './pistes.js';
+import {panorama} from './panorama.js?v=ski4';
+import {mountSheet,riderLabels,profileControls,avatar} from './map-sheet.js?v=ski4';
+import {drawSlopes} from './pistes.js?v=ski4';
 const winter=typeof document!=='undefined'&&document.documentElement.dataset.edition==='winter';
 import {busPanel,buildGrid,nearby,describe,analyse,summary,leaderboard} from './alpine.js?v=return1';
-import {mapGuide} from './guide.js?v=map2';
+import {mapGuide} from './guide.js?v=ski4';
 let geoReady, features, stopMapGuide;
 async function ensureGeo(){
  if(!geoReady)geoReady=fetch('./trois-vallees.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{buildGrid(data);features=data}).then(()=>true).catch(()=>{geoReady=null;return false});
@@ -82,7 +82,9 @@ export function mountain(sb, base, person) {
    function renderLabels(){
     if(!map||!labels)return;
     for(const rider of riders)rider.photo=profiles?.photos.get(rider.id);
+    plan?.riders(riders);
     riderLabels(map,labels,riders,move,()=>sheet?.group());
+    map.fire('riderschange',{points:riders.map(r=>r.pos)});
    }
    function refreshPhotos(){
     renderLabels();
@@ -93,7 +95,10 @@ export function mountain(sb, base, person) {
    ensureGeo().then(ok=>{
      if(session!==id)return;
      geo=ok;
-     if(ok&&map)drawSlopes(map,features);
+     if(ok&&map){
+      drawSlopes(map,features);
+      map.fire('riderschange',{points:riders.map(r=>r.pos)});
+     }
      stopMapGuide=mapGuide(q('.gd'),map,features,()=>{auto=false;sheet?.collapse()},plan);
      q('#geo-state').textContent=ok?'A posição é comparada com os eixos de pistas e remontes dos 3 Vallées. Leituras com erro superior a 30 m não recebem uma identificação.':'Sem dados locais. Atualiza a página com rede.';
      if(current)paint({...current,code:null});
@@ -108,16 +113,18 @@ export function mountain(sb, base, person) {
      let failed=false;
      L.tileLayer(url,{attribution:credit,maxNativeZoom:limit,maxZoom:18,className:cls,referrerPolicy:'origin',keepBuffer:1}).on('tileerror',()=>{if(id===session&&!failed){failed=true;q('#tilemsg').textContent='Falha parcial no mapa de '+label+'. Confirma a cobertura na carta oficial.'}}).addTo(map);
     };
-    tiles('https://tile.openstreetmap.org/{z}/{x}/{y}.png','base','© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',18,'snow-base');
+    map.once('showgps',()=>tiles('https://tile.openstreetmap.org/{z}/{x}/{y}.png','base','© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',18,'snow-base'));
+    if(!winter)map.fire('showgps');
     map.on('dragstart zoomstart',()=>{auto=false});
     layer=L.layerGroup().addTo(map);
     labels=L.layerGroup().addTo(map);
     map.on('zoomend',renderLabels);
+    map.createPane('riderPins').style.zIndex='670';
    }
    initMap();
    const pos=p=>[p.lat,p.lon];
    function clearMap(){
-    riders=[];labels?.clearLayers();layer?.clearLayers();
+    riders=[];plan?.riders([]);labels?.clearLayers();layer?.clearLayers();
     q('#allgps').textContent='Grupo';q('#mypos').disabled=true;line?.remove();line=null;q('#riders').replaceChildren();q('#totals').replaceChildren();q('#seeTrack').hidden=true}
    function paint(data){
     current=data;
@@ -154,7 +161,8 @@ export function mountain(sb, base, person) {
       marker.on('click',()=>move(pos(p),17));
      }
      const name=person(p.id),photo=profiles?.photos.get(p.id);
-     riders.push({id:p.id,pos:pos(p),desc,label,name,photo,color,stale});
+     riders.push({id:p.id,pos:pos(p),desc,label,name,photo,color,stale,
+      feature:hit&&!hit.uncertain&&!stale?hit.name:null,locate:()=>move(pos(p),17)});
      const b=document.createElement('button');b.append(avatar(name,photo),desc+' ›');const extra=document.createElement('span');extra.textContent=piste;extra.className='snow-note';b.append(extra);b.onclick=()=>move(pos(p),17);q('#riders').append(b);
      if(hit?.name&&!hit.uncertain&&plan?.hasLabel(hit.name)){
       const jump=document.createElement('button');jump.className='plan-jump';jump.textContent='Ver '+hit.name+' na carta';

@@ -1,3 +1,4 @@
+import {avatar} from './map-sheet.js?v=ski4';
 // Plan labels are in PDF points. They do not represent projected GPS fixes.
 const key=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 export function panorama(root,map,sheet){
@@ -30,6 +31,49 @@ export function panorama(root,map,sheet){
  };
 
  let illustrated,labels=[],rows=[],detail,url,ready=false,prefer=true,pending;
+ let people=[],picks=[],tags,chooseGPS;
+ // These badges identify a named feature, never a projected GPS coordinate.
+ function redraw(){
+  if(!ready||host.hidden)return;
+  tags.clearLayers();
+  const used=[],size=illustrated.getSize(),groups=new Map();
+  for(const person of people){
+   if(!person.feature)continue;
+   const label=match(person.feature,labels);
+   if(!label)continue;
+   if(!groups.has(label))groups.set(label,[]);
+   groups.get(label).push(person);
+  }
+  function place(label,element,width,action,alt){
+   const ll=position(label),pt=illustrated.latLngToContainerPoint(ll);
+   if(pt.x<width/2+5||pt.x>size.x-width/2-5||pt.y<125||pt.y>size.y-177||pt.x<width/2+65&&pt.y<230)return;
+   if(used.some(t=>Math.abs(pt.x-t.x)<(width+t.width)/2+12&&Math.abs(pt.y-t.y)<64))return;
+   used.push({x:pt.x,y:pt.y,width});
+   const icon=L.divIcon({html:element,className:'plan-tag',iconSize:[width,48],iconAnchor:[width/2,58]});
+   const marker=L.marker(ll,{icon,title:alt}).addTo(tags);
+   marker.getElement().setAttribute('aria-label',alt);
+   marker.on('click',()=>{sheet.collapse();action()});
+  }
+  for(const [label,members] of groups){
+   const person=members[0],badge=document.createElement('span'),text=document.createElement('span');
+   badge.className='feature-person';
+   text.textContent=members.length===1?person.label:members.length+' pessoas';
+   const sub=document.createElement('small');sub.textContent=label[0];text.append(sub);
+   badge.append(avatar(person.name,person.photo),text);
+   place(label,badge,136,members.length===1?person.locate:sheet.group,text.firstChild.textContent+' · '+label[0]+' · Ver localização GPS');
+  }
+  if(illustrated.getZoom()>=.45){
+   for(const row of picks){
+    if(used.length>=groups.size+4)break;
+    const label=match(row.name,labels);
+    if(!label||row.score==null||!match(row.name,rows))continue;
+    const badge=document.createElement('span');
+    badge.className='feature-score';badge.textContent=row.score+'/10';
+    place(label,badge,58,()=>info(label,row),row.name+' · '+badge.textContent);
+   }
+  }
+  caption.textContent=groups.size?'Fotos por pista ou remonte · Ver posição em GPS':'Toca no nome de uma pista para ver os detalhes';
+ }
  const popupOptions=()=>({maxWidth:Math.min(246,root.clientWidth-64),maxHeight:Math.max(90,root.clientHeight-310),autoPanPaddingTopLeft:[16,88],autoPanPaddingBottomRight:[16,160]});
  function switchTo(plan){
   prefer=plan;
@@ -38,7 +82,8 @@ export function panorama(root,map,sheet){
   host.hidden=!plan;picker.hidden=!plan;area.hidden=plan;
   root.querySelector('#peaks').style.visibility=plan?'hidden':'';
   art.setAttribute('aria-pressed',String(plan));gps.setAttribute('aria-pressed',String(!plan));
-  if(plan)illustrated.invalidateSize({animate:false});else map.invalidateSize({animate:false});
+  if(plan){illustrated.invalidateSize({animate:false});redraw()}
+  else{map.invalidateSize({animate:false});map.fire('showgps')}
  }
  function useGPS(){switchTo(false)}
  function focusGPS(){useGPS()}
@@ -54,9 +99,7 @@ export function panorama(root,map,sheet){
    const button=document.createElement('button');button.textContent='Ver no mapa GPS';
    button.onclick=()=>{
     useGPS();
-    const select=root.querySelector('.gd select'),input=root.querySelector('.gd-search');
-    input.value='';input.dispatchEvent(new Event('input'));
-    select.value=row.key;select.dispatchEvent(new Event('change',{bubbles:true}));
+    chooseGPS?.(row);
    };
    box.append(button);
   }else box.textContent=label[0]+' · Sem classificação associada.';
@@ -106,6 +149,8 @@ export function panorama(root,map,sheet){
   const bounds=[[-1003.46,0],[0,1913.39]];
   host.hidden=false;host.style.visibility='hidden';
   illustrated=L.map(host,{crs:L.CRS.Simple,zoomSnap:.05,zoomDelta:.5,minZoom:-3,maxZoom:2.9,maxBounds:bounds,maxBoundsViscosity:1,attributionControl:false,zoomAnimation:false,fadeAnimation:false});
+  tags=L.layerGroup().addTo(illustrated);
+  illustrated.on('moveend resize',redraw);
   reset();
   const picture=L.imageOverlay(url,bounds,{alt:'Plan des pistes · Les 3 Vallées'});
   picture.once('load',()=>{
@@ -129,7 +174,9 @@ export function panorama(root,map,sheet){
  }
  load().catch(failed);
  return {useGPS,focusGPS,jump,reset,active:()=>ready&&!host.hidden,
-  data(list,describe){rows=list;detail=describe},
+  data(list,describe,choose){rows=list;detail=describe;chooseGPS=choose},
+  riders(data){people=data;redraw()},
+  suggest(data){picks=data;redraw()},
   choose(row){pending=row;if(ready)select(row)},
   hasLabel(name){return ready&&!!match(name,labels)},
   destroy(){
