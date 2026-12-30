@@ -332,7 +332,7 @@ body:has(#app:not([hidden])){background:#f1f0ec;min-height:100dvh}
 #app .winter-tabs button{border-radius:11px;min-height:44px;font-size:14px;color:#425066}
 #app .winter-tabs button[aria-pressed=true]{background:#20374f;color:#fff;box-shadow:none}
 #app #views .view:not(#v-resumo) :is(.block,.quick,.snow-menu,.bus-panel,.bus-live,.gd,.snow-board,.snow-daily),
-#app #v-info .winter-fold,#app #v-montanha>details,#app #v-montanha>section:has(#snow-controls:not([hidden])):has(#tracking:not([hidden]),#pair:not([hidden]),#setup:not([hidden])),
+#app #v-info .winter-fold,#app #v-montanha>details,#app #v-montanha #map-content section>#snow-controls:not([hidden]):has(#tracking:not([hidden]),#pair:not([hidden]),#setup:not([hidden])),
 #app #v-montanha #riders:not(:empty){
  min-width:0;background:#fff;border:1px solid #14243c10;box-shadow:0 3px 12px #242b3905;
  border-radius:18px;padding:var(--pad);margin:0
@@ -403,3 +403,92 @@ body:has(#app:not([hidden])){background:#f1f0ec;min-height:100dvh}
 #app #v-plano .add-row :is(button,select){min-height:44px;width:100%}
 #app #views .snow-front .gd>h3{min-height:62px}
 #app #v-resumo .snow-front .gd>small{min-height:44px}
+
+/* Edge-to-edge pistes, with a draggable control sheet. */
+html:has(#app:not([hidden]) #v-montanha[data-page=montanha]:not([hidden])){overflow:hidden}
+body:has(#v-montanha[data-page=montanha]:not([hidden])) #app :is(#top,#tabbar){display:none}
+#app #views #v-montanha[data-page=montanha]{
+ position:fixed;inset:0;height:100dvh;display:block;isolation:isolate;overflow:hidden;
+ --peek:94px;--top:calc(12px + env(safe-area-inset-top));background:#e8edf2;z-index:90
+}
+#app #views #v-montanha[data-page=montanha] .snow-map{
+ position:absolute;inset:0;width:100%;height:100%;margin:0;border-radius:0
+}
+#peaks .leaflet-top{top:calc(var(--top) + 52px)}
+#peaks .leaflet-bottom{bottom:var(--peek)}
+#peaks .leaflet-control-zoom{border:none;border-radius:16px;box-shadow:0 2px 12px #11294125;overflow:hidden;margin-left:14px}
+#peaks .leaflet-control-zoom a{width:42px;height:42px;line-height:42px;color:#172e47}
+#peaks .leaflet-control-attribution{padding:2px 6px;border-radius:6px 0 0}
+.map-tools,.map-shortcuts{
+ position:absolute;inset-inline:14px;display:flex;justify-content:space-between;pointer-events:none
+}
+.map-tools{top:var(--top)}
+.map-shortcuts{bottom:calc(var(--peek) + 28px)}
+.map-tools>*,.map-shortcuts>*{
+ pointer-events:auto;background:#fff;color:#152e47;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;
+ font:600 14px var(--sans);padding:0 16px;border-radius:24px;box-shadow:0 2px 14px #10244333
+}
+.map-tools svg,.map-shortcuts svg{stroke:currentColor;fill:none;width:21px;height:21px;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.75}
+.map-tools #allgps{background:#19334e;color:#fff}
+.map-shortcuts #mypos{width:46px;height:46px;padding:0}
+.map-shortcuts #mypos:disabled{opacity:.55}
+.map-sheet{position:absolute;bottom:0;left:0;right:0;max-width:620px;margin:auto;background:#faf9f7;
+ box-shadow:0 -4px 26px #142b4826;border-radius:25px 25px 0 0;overflow:hidden;
+ display:flex;flex-direction:column;padding:0 14px calc(11px + env(safe-area-inset-bottom));transition:height .23s ease-out}
+.map-sheet.dragging{transition:none}
+.sheet-head{flex:none;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.sheet-head .grip{height:34px;width:100%;display:grid;place-items:center;cursor:grab;touch-action:none}
+.grip i{height:5px;width:48px;background:#a4a9b0;border-radius:6px}
+#app #views .sheet-head .winter-tabs{background:#edece9;touch-action:none}
+#app .sheet-head button{touch-action:none}
+#map-content{overflow-y:auto;overscroll-behavior:contain;min-height:0;scrollbar-width:thin}
+#map-content>section{display:grid;gap:12px;padding:12px 0 16px}
+#map-content>section>details{border-top:1px solid var(--line)}
+#map-content>section>a{color:var(--accent);font-weight:500;min-height:44px;display:flex;align-items:center}
+#map-content .my-photo{display:grid;grid-template-columns:48px 1fr;align-items:center;gap:10px 14px;background:white;border-radius:16px;padding:16px}
+.my-photo p{font-size:13px;color:#52647a}
+.my-photo [role=status]{grid-column:1/-1}
+.my-photo [role=status]:empty{display:none}
+.photo-actions{display:flex;grid-column:1/-1;gap:8px}
+.photo-actions button{background:#edf1f5;padding:0 14px;color:#213955;border-radius:12px;min-height:44px;font-size:14px}
+.photo-actions .save{background:#1b3653;color:#fff}
+.trip-face{display:grid;place-items:center;position:relative;overflow:hidden;width:42px;height:42px;flex:none;border-radius:50%;background:var(--pin,#233f5d);color:white;font:600 15px var(--sans)}
+.trip-face img,#peaks .trip-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#map-content #riders button{grid-template-columns:44px 1fr;font-size:14px;gap:4px 10px}
+#map-content #riders button .trip-face{grid-row:1/3}
+#map-content #riders button:last-child{border:0}
+#map-content #riders button .snow-note{grid-column:2}
+#peaks .group-pin{background:none;border:none}
+.pin-name{display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 2px 4px #0e223c55)}
+.pin-name .photo-stack{display:flex}
+.photo-stack .trip-face{border:3px solid white}
+.photo-stack .trip-face+.trip-face{margin-left:-13px}
+.pin-name>span:last-child{background:var(--pin);color:white;font:600 12px/21px var(--sans);padding:0 8px;white-space:nowrap;max-width:100px;overflow:hidden;text-overflow:ellipsis;border-radius:12px;margin-top:-3px;z-index:1}
+@media(max-height:500px){
+ .sheet-head .grip{height:26px}
+ #peaks .leaflet-control-zoom{display:none}
+ .map-shortcuts{bottom:calc(var(--peek) + 18px)}
+}
+@media(prefers-reduced-motion:reduce){.map-sheet{transition:none}}
+#app #v-montanha .piste-plan{position:absolute;inset:0;background:#c5dce7;isolation:isolate}
+.piste-plan .leaflet-top{top:calc(var(--top) + 52px)}
+.piste-plan .leaflet-control-zoom{border:0;border-radius:16px;box-shadow:0 2px 12px #11294125;overflow:hidden}
+.piste-plan .leaflet-control-zoom a{width:42px;height:42px;line-height:42px}
+.plan-caption{position:absolute;bottom:var(--peek);width:100%;text-align:center;z-index:500;font:500 11px/23px var(--sans);color:#152e47;background:#ffffffd9;pointer-events:none}
+.piste-plan .leaflet-popup-content{font:400 14px/1.45 var(--sans);overflow-wrap:anywhere}
+.piste-plan .leaflet-popup-content button{display:block;color:#193e6f;font-weight:600;min-height:44px}
+.map-tools .map-switch{gap:0;min-height:44px;padding:4px}
+.map-switch button{height:36px;border-radius:24px;padding:0 12px;font-size:14px}
+.map-switch [aria-pressed=true]{color:white;background:#19334e}
+.map-switch button:disabled{opacity:.55}
+#map-content #riders .plan-jump{display:block;text-decoration:underline;min-height:44px;padding:6px 0 10px 54px}
+@media(max-width:370px){
+ .map-tools{inset-inline:8px}.map-tools>*{padding-inline:10px;font-size:13px}
+ .map-switch button{padding-inline:8px;font-size:13px}
+}
+.map-shortcuts select.map-zones{appearance:auto;width:132px;height:46px;font-size:16px;padding:0 10px;border:0}
+#peaks .leaflet-tooltip.gd-badge{white-space:nowrap;max-width:none;line-height:20px}
+#map-content .snow-note{overflow-wrap:anywhere}
+#map-content #setup input{min-width:0}
+.map-tools .map-switch[hidden],.map-shortcuts [hidden]{display:none!important}
+@media(max-height:500px){.piste-plan .leaflet-control-zoom{display:none}}
