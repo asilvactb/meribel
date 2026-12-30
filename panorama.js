@@ -29,10 +29,11 @@ export function panorama(root,map,sheet){
   illustrated.setView([-y,x],name==='Les 3 Vallées'?Math.log2(Math.min(size.x/1914,size.y/1004)):1.2,{animate:false});
  };
 
- let illustrated,labels=[],rows=[],detail,url,ready=false,prefer=true,selected=false,pending,people=false;
+ let illustrated,labels=[],rows=[],detail,url,ready=false,prefer=true,pending;
  const popupOptions=()=>({maxWidth:Math.min(246,root.clientWidth-64),maxHeight:Math.max(90,root.clientHeight-310),autoPanPaddingTopLeft:[16,88],autoPanPaddingBottomRight:[16,160]});
  function switchTo(plan){
   prefer=plan;
+  loading.remove();
   if(plan&&!ready)return;
   host.hidden=!plan;picker.hidden=!plan;area.hidden=plan;
   root.querySelector('#peaks').style.visibility=plan?'hidden':'';
@@ -40,7 +41,7 @@ export function panorama(root,map,sheet){
   if(plan)illustrated.invalidateSize({animate:false});else map.invalidateSize({animate:false});
  }
  function useGPS(){switchTo(false)}
- function focusGPS(){selected=true;useGPS()}
+ function focusGPS(){useGPS()}
  function position(label){return [-label[2],label[1]]}
  function match(name,list){
   const found=list.filter(r=>key(Array.isArray(r)?r[0]:r.name)===key(name));
@@ -69,10 +70,6 @@ export function panorama(root,map,sheet){
   illustrated.setView(position(label),2.3,{animate:false});
   info(label,row);
  }
- function group(available){
-  if(available&&!people&&!selected)useGPS();
-  people=available;
- }
  function jump(name){
   const label=match(name,labels);
   if(!ready||!label)return false;
@@ -86,7 +83,13 @@ export function panorama(root,map,sheet){
  }
  gps.onclick=()=>{sheet.collapse();useGPS()};
  art.onclick=()=>{sheet.collapse();switchTo(true)};
- useGPS();prefer=true;
+ // GPS updates must never change the selected view.
+ art.setAttribute('aria-pressed','true');
+ gps.setAttribute('aria-pressed','false');
+ const loading=document.createElement('div');
+ loading.textContent='A abrir a carta…';
+ loading.style.cssText='position:absolute;inset:0;display:grid;place-items:center;background:#e8edf2;color:#19334e';
+ host.after(loading);
  art.disabled=true;
  const abort=new AbortController();
  const signal=abort.signal;
@@ -125,7 +128,7 @@ export function panorama(root,map,sheet){
   root.querySelector('#tilemsg').textContent='Carta ilustrada indisponível. A usar o mapa GPS.';
  }
  load().catch(failed);
- return {group,useGPS,focusGPS,jump,reset,active:()=>ready&&!host.hidden,
+ return {useGPS,focusGPS,jump,reset,active:()=>ready&&!host.hidden,
   data(list,describe){rows=list;detail=describe},
   choose(row){pending=row;if(ready)select(row)},
   hasLabel(name){return ready&&!!match(name,labels)},

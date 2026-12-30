@@ -1,4 +1,4 @@
-import {panorama} from './panorama.js?v=map2';
+import {panorama} from './panorama.js?v=plan3';
 import {mountSheet,riderLabels,profileControls,avatar} from './map-sheet.js?v=map2';
 import {drawSlopes} from './pistes.js';
 const winter=typeof document!=='undefined'&&document.documentElement.dataset.edition==='winter';
@@ -117,7 +117,7 @@ export function mountain(sb, base, person) {
    initMap();
    const pos=p=>[p.lat,p.lon];
    function clearMap(){
-    plan?.group(false);riders=[];labels?.clearLayers();layer?.clearLayers();
+    riders=[];labels?.clearLayers();layer?.clearLayers();
     q('#allgps').textContent='Grupo';q('#mypos').disabled=true;line?.remove();line=null;q('#riders').replaceChildren();q('#totals').replaceChildren();q('#seeTrack').hidden=true}
    function paint(data){
     current=data;
@@ -135,7 +135,6 @@ export function mountain(sb, base, person) {
     q('.snow-status').textContent=!data.active?'GPS desligado · Só tu podes iniciar a sessão':(data.sharing?'A partilhar':'Privado')+' · '+(mine?'Última posição às '+clock(mine.time):'À espera da primeira posição');
     q('#mypos').disabled=!mine;q('#allgps').disabled=false;
     q('#allgps').textContent='Grupo · '+data.people.length;
-    plan?.group(data.people.length>0);
     if(data.people.length&&(auto||groupRequested)){
      groupRequested=false;auto=false;fit(data.people.map(pos));
     }
