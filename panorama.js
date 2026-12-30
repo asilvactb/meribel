@@ -1,11 +1,12 @@
-import {stations} from './pistes.js?v=ski8';
-import {homeMarker,villages} from './orientation.js?v=ski8';
-import {flag} from './relief.js?v=ski8';
+import {mountainView} from './alpine3d.js?v=ski9';
+import {stations} from './pistes.js?v=ski9';
+import {homeMarker,villages} from './orientation.js?v=ski9';
+import {flag} from './relief.js?v=ski9';
 // Label centres taken from the illustrated 3 Vallées plan in PDF points.
 const relief=[
  ['Saulire',653,401,2740],['Méribel Centre',743,780,1450],['Mottaret',780,656,1750],['Col de la Loze',554,572,2304],['Roc de Fer',1057,718,2294],['Cherferie',1081,674,2251],['Méribel Village',692,835,1400],['Les Allues',754,890,1100],['Courchevel',185,623,1850],['La Tania',475,849,1400],['Le Praz',328,843,1300],['Moriond',94,676,1650],['Creux Noirs',618,344,2705],['Roc Merlet',337,291,2734],['Signal',140,397,2250],['Col de la Chambre',1001,334,2850],['3 Marches',1049,420,2704],['Mont de la Challe',1041,506,2573],['Roc de Tougne',1015,569,2437],['Les Menuires',1417,605,1850],['Saint-Martin',1368,777,1450],['Val Thorens',1303,487,2300],['Col de Thorens',1480,254,3002],['Col de Rosaël',1603,291,3000],['Pointe de la Masse',1783,386,2804],['Cime Caron',1833,293,3200],['Plan Bouchet',1694,212,2350]
 ];
-import {avatar} from './map-sheet.js?v=ski8';
+import {avatar} from './map-sheet.js?v=ski9';
 // Plan labels are in PDF points. They do not represent projected GPS fixes.
 const key=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 export function panorama(root,map,sheet){
@@ -14,9 +15,22 @@ export function panorama(root,map,sheet){
  root.querySelector('.snow-map').append(host);
  const toggle=document.createElement('div');
  toggle.className='map-switch';
- toggle.innerHTML='<button aria-label="Pistas e GPS na carta ilustrada">Pistas · GPS</button><button aria-label="Mapa geográfico">Terreno</button>';
+ toggle.innerHTML='<button aria-label="Pistas e GPS na carta ilustrada">Carta</button><button aria-label="Mapa geográfico">2D</button>';
  tools.firstChild.after(toggle);
  const [art,gps]=toggle.children;
+ const three=document.createElement('button');three.textContent='3D';three.setAttribute('aria-label','Mapa GPS em 3D');three.hidden=true;
+ toggle.prepend(three);
+ let view=null,network,dead=false,changed=false,failedArt=false;
+ const live=()=>view?.visible();
+ function geoMode(){
+  changed=true;sheet.collapse();host.hidden=true;prefer=false;
+  picker.hidden=false;area.hidden=true;loading.remove();
+  root.querySelector('#peaks').style.visibility='hidden';
+  three.setAttribute('aria-pressed','true');gps.setAttribute('aria-pressed','false');art.setAttribute('aria-pressed','false');
+  view.show(true);
+ }
+ three.onclick=geoMode;
+ map.on('network',e=>{network=e.decoded;view?.network(network)});
  const caption=document.createElement('div');
  caption.className='plan-caption';
  caption.textContent='Carta ilustrada · Toca no nome de uma pista';
@@ -32,6 +46,8 @@ export function panorama(root,map,sheet){
  picker.onchange=()=>{
   if(!picker.value)return;
   const [name,x,y]=zones[picker.selectedIndex-1];picker.selectedIndex=0;
+  changed=true;
+  if(live()){view.town(villages.find(t=>t[0]===name));return}
   if(!host.hidden&&name==='Méribel'){reset();return}
   if(host.hidden){
    const town=villages.find(t=>t[0]===name);
@@ -84,6 +100,8 @@ export function panorama(root,map,sheet){
  }
  let requested=false,stage=null;
  function frame(id){
+  if(live())return view.frame(id);
+  changed=true;
   if(!prefer)return false;
   if(!ready){requested=id||true;return true}
   const group=id?people.filter(p=>p.id===id):people;
@@ -149,7 +167,7 @@ export function panorama(root,map,sheet){
     if(members.length>1){sheet.group();return}
     const box=document.createElement('div'),action=document.createElement('button');
     box.textContent=first.label+' · Zona de '+label[0];
-    action.textContent='Ver posição no terreno';action.onclick=first.locate;box.append(action);
+    action.textContent='Ver posição em 2D';action.onclick=first.locate;box.append(action);
     L.popup(popupOptions()).setLatLng(ll).setContent(box).openOn(illustrated);
    });
   }
@@ -177,10 +195,11 @@ export function panorama(root,map,sheet){
    }
   }
   const mapped=[...groups.values()].flat().length;
-  caption.textContent=people.length?mapped+' de '+people.length+' com zona estimada · GPS em Terreno':'Toca numa pista para ver os detalhes';
+  caption.textContent=people.length?mapped+' de '+people.length+' com zona estimada · GPS em 2D':'Toca numa pista para ver os detalhes';
  }
  const popupOptions=()=>({maxWidth:Math.min(246,root.clientWidth-64),maxHeight:Math.max(90,root.clientHeight-310),autoPanPaddingTopLeft:[16,88],autoPanPaddingBottomRight:[16,160]});
  function switchTo(plan){
+  if(view){view.show(false);three.setAttribute("aria-pressed","false")}
   prefer=plan;
   loading.remove();
   if(plan&&!ready)return;
@@ -190,7 +209,7 @@ export function panorama(root,map,sheet){
   if(plan){illustrated.invalidateSize({animate:false});redraw()}
   else{map.invalidateSize({animate:false});map.fire('showgps')}
  }
- function useGPS(){switchTo(false)}
+ function useGPS(){changed=true;switchTo(false)}
  function position(label){return [-label[2],label[1]]}
  function match(name,list){
   const found=list.filter(r=>key(Array.isArray(r)?r[0]:r.name)===key(name));
@@ -212,7 +231,9 @@ export function panorama(root,map,sheet){
   L.popup(popupOptions()).setLatLng(position(label)).setContent(box).openOn(illustrated);
  }
  function select(row){
-  if(!row||!prefer)return;
+  if(!row)return;
+  if(live()&&view.focus({line:[row.start,row.end]},false))return;
+  if(!prefer)return;
   const label=match(row.name,labels);
   if(!label){useGPS();return}
   switchTo(true);
@@ -231,7 +252,7 @@ export function panorama(root,map,sheet){
   illustrated?.setView([-588,728],.16,{animate:false});
  }
  gps.onclick=()=>{sheet.collapse();useGPS()};
- art.onclick=()=>{sheet.collapse();switchTo(true)};
+ art.onclick=()=>{changed=true;sheet.collapse();switchTo(true)};
  // GPS updates must never change the selected view.
  art.setAttribute('aria-pressed','true');
  gps.setAttribute('aria-pressed','false');
@@ -265,6 +286,7 @@ export function panorama(root,map,sheet){
    if(signal.aborted)return;
    host.style.visibility='';ready=true;art.disabled=false;
    root.classList.add('plan-ready');
+   if(live()){host.hidden=true;return}
    switchTo(prefer);if(pending)select(pending);else if(requested&&people.length){frame(requested===true?null:requested);requested=false}
   });
   picture.once('error',failed);picture.addTo(illustrated);
@@ -277,18 +299,43 @@ export function panorama(root,map,sheet){
  }
  function failed(){
   if(signal.aborted)return;
-  useGPS();toggle.hidden=true;
+  failedArt=true;art.hidden=true;if(!live())switchTo(false);toggle.hidden=!view;
   root.querySelector('#tilemsg').textContent='Carta ilustrada indisponível. A usar o mapa GPS.';
  }
  load().catch(failed);
- return {frame,routeStep,house(fn){houseClick=fn},useGPS,jump,reset,active:()=>ready&&!host.hidden,
+ function fail3D(){
+  const was=live();view?.destroy();view=null;three.hidden=true;toggle.hidden=failedArt;
+  if(was)switchTo(!failedArt&&ready);
+ }
+ function enter(){
+  if(dead)return;
+  view=mountainView(root,map,sheet,fail3D,(name,lift,pt,gl)=>{
+   const row=lift?null:match(name,rows);
+   const div=document.createElement('div');div.textContent=(lift?'Remonte · ':'')+name;
+   if(row)div.innerHTML=detail(row);
+   const btn=document.createElement('button');btn.textContent='Percurso até aqui';
+   btn.onclick=()=>{popup.remove();root.dispatchEvent(new CustomEvent('route-run',{detail:{name,lift}}))};div.append(btn);
+   const popup=new window.maplibregl.Popup({maxWidth:'235px'}).setLngLat(pt).setDOMContent(div).addTo(gl);
+  });
+  if(!view)return;
+  toggle.hidden=false;three.hidden=false;
+  if(changed||pending||root.classList.contains('sheet-open'))view.show(false);else geoMode();
+  view.riders(people);if(network)view.network(network);if(houseClick)view.house(houseClick);
+ }
+ if(window.maplibregl)enter();
+ else{
+  const script=document.createElement('script');
+  script.src='https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js';
+  script.integrity='sha384-/L1njH4bbgNt9Uk3HwJ272N9fxJzRBQCxhtwGkZiqgl+Nxpq2ETUNZhNMNV1RgyW';script.crossOrigin='anonymous';script.onload=enter;document.head.append(script);
+ }
+ return {frame,routeStep,day(tracks){return live()&&view.day(tracks)},clearDay(){view?.clearDay()},house(fn){houseClick=fn;view?.house(fn)},live,track(steps,index){view?.route(steps,index)},geoFocus(row,active){return live()&&view.focus(row,active)},follow(pt){view?.follow(pt)},useGPS,jump,reset,active:()=>ready&&!host.hidden,
   data(list,describe,choose){rows=list;detail=describe;chooseGPS=choose},
-  riders(data){people=data;redraw();if(requested&&ready&&data.length){frame(requested===true?null:requested);requested=false}},
+  riders(data){view?.riders(data);people=data;redraw();if(requested&&ready&&data.length){frame(requested===true?null:requested);requested=false}},
   suggest(data){picks=data;redraw()},
   choose(row){pending=row;if(ready)select(row)},
   hasLabel(name){return ready&&!!match(name,labels)},
   destroy(){
-   abort.abort();illustrated?.remove();if(url)URL.revokeObjectURL(url);
+   dead=true;view?.destroy();abort.abort();illustrated?.remove();if(url)URL.revokeObjectURL(url);
    root.classList.remove('plan-ready')
   }};
 }
