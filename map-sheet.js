@@ -4,10 +4,11 @@ export function mountSheet(root,map){
  const privacy=root.lastElementChild,canvas=q('.snow-map');
  const route=document.createElement('div');route.className='route-panel';
  const go=document.createElement('button');go.className='route-go';go.textContent='Percurso';
+ const house=document.createElement('div');house.className='house-panel';
  const pages=[
   [q('.gd'),q('.run-key'),q('#tilemsg'),q('#riders + a'),q('#tilemsg ~ details')],
   [q('#riders'),q('.snow-status'),q('#snow-controls'),privacy],
-  [q('.snow-daily'),q('.snow-board')],[route]
+  [q('.snow-daily'),q('.snow-board')],[route],[house]
  ];
  const area=q('#area'),mine=q('#mypos'),group=q('#allgps');
  const sheet=document.createElement('section');
@@ -17,7 +18,7 @@ export function mountSheet(root,map){
  <div id="map-content" hidden></div>`;
  const tools=document.createElement('div');
  tools.className='map-tools';
- tools.innerHTML='<a href="#resumo" aria-label="Voltar ao início"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Hoje</a>';
+ tools.innerHTML='<a href="#resumo" aria-label="Voltar ao início"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>';
  tools.append(group);
  group.disabled=true;mine.disabled=true;
  mine.setAttribute('aria-label','A minha posição');
@@ -27,8 +28,14 @@ export function mountSheet(root,map){
  search.innerHTML='<svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg>';
  search.onclick=()=>{select(0,2);q('.gd-search')?.focus({preventScroll:true})};
  const shortcuts=document.createElement('div');
- shortcuts.className='map-shortcuts';shortcuts.append(area,go,search,mine);
+ shortcuts.className='map-shortcuts';shortcuts.append(area,mine);
+ const actions=document.createElement('div');actions.className='ski-actions';
+ search.append('Procurar');
+ actions.append(search,go);
  const head=sheet.firstElementChild,handle=head.firstElementChild,tabs=[...head.lastElementChild.children],body=sheet.lastElementChild;
+ head.lastElementChild.before(actions);
+ const icons=['M2 19l7-13 5 8 3-6 5 11H2Zm5-9 2 2 2-2','M12 12a4 4 0 1 0-8 0 4 4 0 0 0 8 0M2 21a6 5 0 0 1 12 0M15 7a4 4 0 0 1 0 8m2 2q5 0 5 4','M3 19V9m6 10V4m6 15v-7m6 7V7'];
+ tabs.forEach((b,i)=>b.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'));
  const panels=pages.map(nodes=>{
   const section=document.createElement('section');
   section.append(...nodes);body.append(section);return section;
@@ -41,7 +48,7 @@ export function mountSheet(root,map){
  const stops=()=>{
   const min=head.offsetHeight+parseFloat(getComputedStyle(sheet).paddingBottom);
   const max=Math.max(min,root.clientHeight-tools.offsetTop-tools.offsetHeight-10);
-  return [min,Math.min(max,Math.max(min+72,root.clientHeight*.49)),max];
+  return [min,Math.min(max,tab===4?min+360:Math.max(min+72,root.clientHeight*.49)),max];
  };
  function size(height){
   sheet.style.height=height+'px';
@@ -51,6 +58,7 @@ export function mountSheet(root,map){
   level=n;sheet.classList.remove('dragging');
   sheet.dataset.level=n;
   body.hidden=n===0;
+  root.classList.toggle('sheet-open',n>0);
   handle.setAttribute('aria-expanded',String(n>0));
   handle.setAttribute('aria-label',n?'Recolher painel':'Abrir painel');
   tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(n>0&&i===tab)));
@@ -63,7 +71,7 @@ export function mountSheet(root,map){
  tabs.forEach((b,i)=>b.onclick=()=>select(i,level&&i===tab?0:level||1));
  handle.onclick=()=>snap(level?0:1);
  head.addEventListener('pointerdown',e=>{
-  if(!e.isPrimary||e.button!==0)return;
+  if(!e.isPrimary||e.button!==0||e.target.closest('.ski-actions'))return;
   (e.target.closest('button')||head).setPointerCapture(e.pointerId);suppress=false;drag={id:e.pointerId,y:e.clientY,h:sheet.offsetHeight};
  });
  head.addEventListener('pointermove',e=>{
@@ -102,8 +110,8 @@ export function mountSheet(root,map){
  q('.gd').addEventListener('change',e=>{if(e.target.matches('select')&&e.target.value)collapse()},true);
  q('.gd').addEventListener('focusin',e=>{if(e.target.matches('input'))snap(2)});
  select(0,map?0:1);
- return {collapse,route:()=>select(3,2),group:()=>select(1,1),destroy(){
-   observer.disconnect();document.removeEventListener('keydown',key);
+ return {collapse,house:()=>select(4,1),route:()=>select(3,2),group:()=>select(1,1),destroy(){
+   root.classList.remove('sheet-open');observer.disconnect();document.removeEventListener('keydown',key);
    root.style.removeProperty('--peek');
  }};
 }
