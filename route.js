@@ -256,6 +256,18 @@ export function routes(root,map,sheet,plan,people,me,person){
    else {search(false,'Pistas');const input=box.querySelector('input');input.value=name;input.oninput()}
   }catch{if(token===job)form('Sem acesso ao catálogo.')}
  }
+ async function home(){
+  open();stop();const token=job;from=to=friend=null;
+  box.replaceChildren(hint('A localizar a base de Morel…'));
+  try{
+   await load();if(token!==job)return;
+   const lift=lifts.find(r=>norm(r.name)==='morel'&&r.start?.coordinates);
+   if(!lift)return form('Base de Morel indisponível. Consulta o autocarro C.');
+   to={name:'Morel',where:'Base · depois a pé até casa',pt:xy(lift.start.coordinates)};
+   if(!usable(own()))return form('Escolhe a partida ou liga o Traccar. O percurso de esqui termina em Morel.');
+   form('O percurso de esqui termina na base de Morel. Daí, abre Casa → A pé até casa.');
+  }catch{if(token===job)form('Sem ligação à estância. Consulta os horários da linha C.')}
+ }
  const timer=setInterval(update,5000);
- return {start,update,clear(){stop();friend=to=from=null;box.replaceChildren(hint('Volta a abrir Percurso para atualizar o GPS.'))},destroy(){sound.destroy();root.removeEventListener('route-run',onRun);root.classList.remove('in-route');job++;clearInterval(timer);layer.remove()}};
+ return {start,home,update,clear(){stop();friend=to=from=null;box.replaceChildren(hint('Volta a abrir Percurso para atualizar o GPS.'))},destroy(){sound.destroy();root.removeEventListener('route-run',onRun);root.classList.remove('in-route');job++;clearInterval(timer);layer.remove()}};
 }
