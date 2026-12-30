@@ -255,3 +255,151 @@ body.view-resumo.on-hero #app :is(#top,#tabbar){display:none}
 }
 @media(max-width:360px){#app .return-clock small{max-width:72px;font-size:11px}#app .snow-bus .return-route p{font-size:14px}}
 @media(min-width:761px){.edition-logout{display:none}}
+
+/* Home navigation */
+html:has(.gold-menu[open]){overflow:hidden}
+.gold-menu .menu-heading{display:flex;align-items:center;justify-content:space-between;font:400 27px Georgia,serif}
+.gold-menu .menu-heading button{width:44px;min-height:44px;background:#e8ebef;border-radius:50%}
+.gold-menu a{justify-content:flex-start;font-size:17px}
+.gold-menu>button{margin-top:16px;background:#192e46;color:white;border-radius:14px;min-height:46px}
+
+/* Below the photograph */
+body.view-resumo:has(#app:not([hidden])){background:#f1f0ec}
+#app #v-resumo .snow-front{
+ --inside:clamp(17px,4.7vw,26px);display:grid;grid-template-columns:minmax(0,1fr);
+ grid-template-rows:auto;gap:18px;align-items:start;scroll-margin-top:16px
+}
+#v-resumo .snow-front>:is(.gd,.trip-block,.snow-bus){
+ border:1px solid #14243c12;border-radius:20px;box-shadow:0 3px 12px #242b3906;overflow:hidden;
+ background:white;min-width:0;padding:var(--inside)
+}
+#app #v-resumo .snow-bus{
+ background:linear-gradient(115deg,#182b43,#284663);padding:var(--inside);color:#fff;
+ grid-template-columns:minmax(0,1fr) auto;gap:10px;min-height:0;border:0
+}
+#v-resumo .snow-bus .return-route small{display:flex;align-items:center;gap:8px;color:#ffe0bf;letter-spacing:.13em}
+#v-resumo .snow-bus .return-route svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.55;stroke-linecap:round}
+#app #v-resumo .snow-bus .return-route p{font-size:clamp(15px,4vw,18px);color:white;margin:8px 0 2px;letter-spacing:-.02em;text-wrap:balance}
+#v-resumo .snow-bus :is(#bus-wait,#bus-sign){color:#dbe4ed;font-size:13px}
+#v-resumo .snow-bus #next-bus{font:500 clamp(26px,7vw,35px)/1.15 'DM Sans',sans-serif;letter-spacing:-.04em}
+#app #v-resumo .gd{gap:0;grid-column:auto;grid-row:auto;padding:0 var(--inside) 6px}
+#v-resumo .snow-front .gd>small{
+ padding:22px var(--inside) 8px;letter-spacing:.13em;font-weight:600;color:#f8e9d8;
+ background-position:50% 42%;font-size:10px
+}
+#v-resumo .snow-front .gd>h3,#v-resumo .trip-block h3{
+ font:400 32px/1.1 Georgia,serif;letter-spacing:-.04em;margin:0
+}
+#v-resumo .snow-front .gd>h3{padding:0 var(--inside) 22px;color:white}
+#v-resumo .snow-front .gd{position:relative;isolation:isolate}
+#v-resumo .snow-front .gd>:is(h3,small){margin-inline:calc(-1 * var(--inside))}
+#v-resumo .snow-front .gd:has(>h3)::before{
+ content:'';position:absolute;inset:0 0 auto;height:106px;z-index:-1;
+ background:linear-gradient(95deg,#11263ee0,#162b4833),url('https://images.unsplash.com/photo-1679261476716-7189b40e5397?auto=format&fit=crop&w=1100&q=85') center 53%/cover,#20364c
+}
+#v-resumo .snow-front .gd>p{margin:12px 0 0}
+#v-resumo .snow-front .gd>p.gd-meta{font-size:12px;margin:15px 0 6px}
+#v-resumo .gd>.gd-list>a{gap:10px;min-height:70px;font-size:17px;font-weight:500;line-height:1.26}
+#v-resumo .gd>.gd-list>a:first-child{border-top:0}
+#v-resumo .gd>.gd-list b{display:block;color:#203b58;border-radius:9px;background:#edf2f6;font:700 14px/34px 'DM Sans',sans-serif;width:56px;text-align:center}
+#v-resumo .gd>.gd-list em{font-size:13px;letter-spacing:-.01em}
+#v-resumo .gd>details summary,#v-resumo .winter-org summary{min-height:49px;font-size:14px;font-weight:500}
+#v-resumo .gd>details.gd-report summary{font-weight:600}
+#v-resumo .trip-block h3{margin-bottom:16px;font-size:28px}
+.trip-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.trip-grid a{display:flex;align-items:center;gap:9px;min-height:56px;padding:10px 12px;font-size:15px;letter-spacing:-.02em;border-radius:12px;background:#f4f4f1}
+.trip-grid svg{width:21px;height:21px;stroke:#385570;stroke-width:1.55;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#v-resumo .winter-org{padding:0;margin-top:12px;border:0}
+#v-resumo .winter-org:not([open]) summary{padding-bottom:0;min-height:38px}
+#v-resumo .snow-front:has(.winter-org[open]) .group-block{grid-column:1/-1}
+@media(min-width:761px){
+ #app #v-resumo .snow-front{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);grid-template-rows:auto auto 1fr;gap:20px;scroll-margin-top:98px}
+ #app #v-resumo .snow-front .gd{grid-column:2;grid-row:1/4}
+}
+@media(max-width:400px),(min-width:761px) and (max-width:900px){
+ .trip-grid a{font-size:14px;gap:6px;padding:10px 8px}
+ .trip-grid svg{width:18px;height:18px}
+}
+@media(max-width:360px){.trip-grid a{flex-direction:column;justify-content:center}#v-resumo .snow-bus #bus-wait{font-size:11px}}
+
+/* Shared trip pages */
+body:has(#app:not([hidden])){background:#f1f0ec;min-height:100dvh}
+#app #views>.view:not(#v-resumo){--pad:clamp(16px,4.7vw,24px);gap:16px}
+#app #views .view-head{padding:0;border:0;gap:8px}
+#app #views :is(.view-head,.snow-title) h2{font:400 clamp(36px,8vw,52px)/1.08 Georgia,serif;letter-spacing:-.05em}
+#app .view-head .vh-row{align-items:center}
+#app .winter-tabs{background:#e2e3e3;border-radius:15px;gap:2px;overflow-x:auto}
+#app .winter-tabs button{border-radius:11px;min-height:44px;font-size:14px;color:#425066}
+#app .winter-tabs button[aria-pressed=true]{background:#20374f;color:#fff;box-shadow:none}
+#app #views .view:not(#v-resumo) :is(.block,.quick,.snow-menu,.bus-panel,.bus-live,.gd,.snow-board,.snow-daily),
+#app #v-info .winter-fold,#app #v-montanha>details,#app #v-montanha>section:has(#snow-controls:not([hidden])):has(#tracking:not([hidden]),#pair:not([hidden]),#setup:not([hidden])),
+#app #v-montanha #riders:not(:empty){
+ min-width:0;background:#fff;border:1px solid #14243c10;box-shadow:0 3px 12px #242b3905;
+ border-radius:18px;padding:var(--pad);margin:0
+}
+#app #views .view:not(#v-resumo) :is(.block,.snow-board,.snow-daily) h3{font:400 24px/1.12 Georgia,serif;letter-spacing:-.035em}
+#app #views .view:not(#v-resumo) .winter-fold .block{border:0;box-shadow:none;padding:0 0 16px}
+#app #v-info .grid-2{gap:10px}
+#app #v-info .winter-fold,#app #v-montanha>details{padding-block:3px}
+#app #v-info .winter-fold summary{font-weight:500;min-height:59px}
+#app #v-viagem .view-head:after,#app #v-mais .snow-title{border-radius:18px}
+#app #v-mais .snow-menu{gap:0;padding-block:6px}
+#app #v-mais .snow-menu a{min-height:64px;font-size:16px}
+#app #v-mais .snow-menu a:last-child{border:0}
+#app #v-mais .snow-menu svg{color:#405e79}
+#app #views #v-despesas.view .quick{background:#20374f;color:white;gap:14px}
+#app #v-despesas .quick-label,#app #v-despesas .quick-label .link{font-size:12px;color:#fff}
+#app #v-despesas .quick-row button{color:#17243a;background:#ffe4c8;padding:0 15px}
+#app #v-despesas .quick-row input{border-radius:10px;color:#17243a}
+#app #v-despesas .qprev-wrap:not(:empty){border-radius:12px;padding:12px;color:#17243a;background:#fff}
+#app #v-despesas .qprev-wrap:empty{display:none}
+#app #v-tratar .legend{margin:0}
+#app #v-tratar .legend select,#app .individual select{border-radius:10px}
+#app .individual select{background:#f4f5f6}
+#app #v-tratar .individual .row{padding-inline:0}
+#app #v-mala .chips.scroll{padding-bottom:2px}
+#app #v-mala .chip.on{background:#20374f;color:white}
+#app #v-mala .add-row,#app #v-tratar .add-row{padding:14px 0 0;gap:8px;border-top:1px solid var(--line)}
+#app #v-plano .day-top{padding-bottom:14px;border-bottom:1px solid var(--line)}
+#app #v-plano .day-top .dn{font:400 36px Georgia,serif}
+#app #v-montanha .snow-map:not(.expanded){border-radius:18px;height:clamp(260px,43svh,580px)}
+#app #v-montanha .snow-links{flex-wrap:wrap;gap:8px}
+#app #v-montanha>.snow-links :is(button,a){flex:1;background:#fff;border-radius:12px;line-height:1.15;font-size:13px;font-weight:500;padding:8px 4px;display:grid;place-items:center;text-align:center}
+#app #v-montanha .run-key{font-size:11px;gap:8px}
+#app #v-montanha .snow-status{color:#fff;background:#20374f;border-radius:14px}
+#app #v-montanha .snow-status *{color:inherit}
+#app #v-montanha .gd-modes{padding-bottom:6px}
+#app #v-montanha .gd :is(input,select),#app #v-montanha .snow-choice select{border-radius:10px;background:#f6f7f8}
+#app #v-montanha .bus-panel{gap:13px}
+#app #v-montanha .bus-panel .departure{
+ background:#20374f;color:white;margin:0;padding:17px;border-radius:14px;font:500 clamp(23px,6.8vw,40px)/1.2 'DM Sans',sans-serif;letter-spacing:-.035em
+}
+#app .bus-panel .departure:before{content:'Próxima partida';display:block;color:#ffdfbd;text-transform:uppercase;letter-spacing:.13em;font:600 10px/1.4 var(--sans);margin-bottom:6px}
+#app .bus-panel .bus-follow{font-weight:500}
+#app .bus-panel details{border-block:1px solid var(--line)}
+#app .bus-panel .full-times{padding-bottom:14px;line-height:2;font-variant-numeric:tabular-nums}
+#app #v-montanha .bus-panel+.snow-links a{flex:auto}
+#app #v-montanha .bus-live iframe{width:100%;margin-block:10px;border-radius:10px}
+#app #v-montanha .bus-live[open]{padding-bottom:16px}
+#app #v-montanha .bus-live summary{font-size:17px}
+@media(min-width:761px){
+ #app #v-resumo .snow-front{min-height:calc(100dvh - 180px)}
+ #app #views>.view:not(#v-resumo):not(#v-montanha){width:min(100%,780px);margin:auto}
+}
+@media(max-width:760px){
+ #app #v-resumo .snow-front{scroll-margin-top:16px}
+ #app #views>.view:not(#v-resumo){gap:14px}
+ #app #views #v-montanha{gap:12px}
+ #app #v-montanha>.winter-tabs button{font-size:13px}
+}
+#app #views #v-montanha.view .bus-live{padding-block:3px}
+#app #views #v-montanha.view .bus-live[open]{padding-bottom:18px}
+#app #views #v-montanha.view .bus-panel{gap:12px}
+#app #views #v-montanha .bus-panel summary{padding-block:8px;min-height:46px}
+#app #v-despesas .quick-row{background:white;border-radius:12px}
+#app #v-tratar .individual .row:first-child{border-top:none}
+#app #v-plano .add-row{display:grid;grid-template-columns:1fr 44px}
+#app #v-plano .add-row input{width:100%;grid-column:1/-1}
+#app #v-plano .add-row :is(button,select){min-height:44px;width:100%}
+#app #views .snow-front .gd>h3{min-height:62px}
+#app #v-resumo .snow-front .gd>small{min-height:44px}
