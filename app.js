@@ -1,8 +1,9 @@
+import {kit} from './daykit.js?v=ski14';
 const winter=typeof document!=='undefined'&&document.documentElement.dataset.edition==='winter';
-import {homeGuide} from './guide.js?v=ski10';
+import {homeGuide} from './guide.js?v=ski14';
 let stopGuide;
 import {busText,homebound,schedule} from "./alpine.js?v=return1";
-import {mountain} from "./mountain.js?v=ski13";
+import {mountain} from "./mountain.js?v=ski14";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
 import { SUPABASE_URL, SUPABASE_KEY, LOGINS } from "./config.js";
 import { CATS, parseQuick, balances, settle, defaultStatus, NEXT_STATUS } from "./logic.js";
@@ -118,7 +119,7 @@ async function loadLogins() {
   try { const { data, error } = await sb.rpc("trip_logins"); if (!error && data?.length) logins = data; } catch {}
 }
 async function showLogin() {
-  stopGuide?.(); ski.leave();
+  extras.clear();S.me=null;stopGuide?.(); ski.leave();
   await loadLogins();
   $("#app").hidden = true; $("#denied").hidden = true; $("#login").hidden = false;
   const sel = $("#login-who");
@@ -154,7 +155,7 @@ async function start() {
   S.malaFor = S.me.id;
   $("#login").hidden = true; $("#denied").hidden = true; $("#app").hidden = false;
   $("#me-name").textContent = S.me.name.split(" ")[0];
-  buildNav(); subscribe(); route();
+  buildNav(); subscribe(); route();extras.monitor();
 }
 
 /* ================= nav ================= */
@@ -180,6 +181,7 @@ function moveInd() {
 }
 let previousView=null;
 function route(event) {
+  extras.close();
   const entry=history.state?.tripEntry;
   previousView=entry?entry.parent:event?.oldURL&&S.me?S.view:null;
   if(!entry&&S.me)history.replaceState({...history.state,tripEntry:{parent:previousView}},'');
@@ -212,6 +214,14 @@ function render() {
   stopGuide?.();
   if(["montanha","bus"].includes(S.view)){
    ski.show(S.view,S.me.id,S.settings.guest_guide);
+   const actions=$('#v-montanha .map-shortcuts');
+   if(S.view==='montanha'&&actions&&!actions.querySelector('.kit-sos')){
+    actions.lastElementChild.before(h('button',{class:'kit-sos','aria-label':'Emergência',onclick:extras.sos},'SOS'));
+    const group=$('#map-content #riders');
+    if(group)group.after(h('button',{class:'kit-link',onclick:()=>extras.meet()},'Combinar encontro'));
+    const runs=$('#map-content .gd');
+    if(runs)runs.before(h('button',{class:'kit-link',onclick:extras.tools},'Restaurantes e regresso'));
+   }
    if(winter&&S.view==='bus'){
      const root=$('#v-montanha');pageCover('bus',root);
      const live=root.querySelector('.bus-live'),links=root.querySelector('.snow-links');
@@ -241,7 +251,10 @@ function render() {
      h('a',{href:'#'+key},svg(ICON[key]),h('span',null,title,h('small',{class:'travel-preview'},preview[key])),h('span',null,'›')))));
     $('#v-mais').replaceChildren(h('a',{href:'#resumo',class:'winter-back'},'‹  Início'),h('div',{class:'snow-title'},h('div',null,h('small',null,'6 — 11 janeiro 2027'),h('h2',null,'A viagem'))),
      section('Em Méribel',[shortcuts[2],shortcuts[1],shortcuts[4]]),section('Organização',[shortcuts[0],shortcuts[3]]));
-    if(winter)pageCover('mais',$('#v-mais'));
+    if(winter){
+      pageCover('mais',$('#v-mais'));
+      $('#v-mais .travel-set').after(h('section',{class:'travel-set'},h('h3',null,'Na montanha'),extras.shortcuts()));
+    }
     return;
   }
   ({ resumo: renderResumo, tratar: renderTratar, despesas: renderDespesas, viagem: renderViagem, plano: renderPlano, mala: renderMala, info: renderInfo })[S.view]();
@@ -297,6 +310,7 @@ function pageCover(key,v){
  }
 }
 const pages={};
+const extras=kit({h,S,sb,load,run,render,stay,pages,toast});
 function organize(view){
  const v=$("#v-"+view),find=s=>v.querySelector(s),all=s=>[...v.querySelectorAll(s)];
  if(view==='resumo')return;
@@ -332,7 +346,7 @@ function organize(view){
   });
   for(const d of days){
    const f=d.querySelector('form');
-   f.querySelector('input').placeholder='Ex. Almoço em Mottaret';
+   f.querySelector('input').placeholder='O que vamos fazer?';
    f.querySelector('input').setAttribute('aria-label','Novo plano');
    f.before(h('h4',null,'Adicionar ao dia'));
   }
@@ -608,6 +622,7 @@ function goldenCover(){
     h('button',{type:'button','aria-label':'Fechar menu',onclick:close},svg('<path d="M6 6l12 12M6 18 18 6"/>'))),
     ...[['montanha','Mapa e grupo'],['bus','Autocarros'],['plano','Plano diário'],['viagem','Alojamento e transfer'],['info','Guia da estadia'],['tratar','Preparativos e tarefas'],['mala','A minha mala'],['despesas','Despesas'],['mais','Toda a viagem']].map(([key,label])=>
     h('a',{href:'#'+key,onclick:()=>{close();if(key==='montanha')ski.requestGroup();if(key==='plano')delete pages.plano;if(key==='viagem')pages.viagem=0}},svg(ICON[key]),label,h('span',null,'›'))));
+  menu.querySelector('.menu-heading').after(h('button',{class:'kit-link',onclick:()=>{close();extras.tools()}},'Na montanha · SOS e guia offline'));
   const before=ymd(TODAY())<trip().start;
   const after=ymd(TODAY())>trip().end;
   return h('section',{class:'gold-cover','aria-label':'Méribel, Les 3 Vallées'},
@@ -703,6 +718,8 @@ function renderResumo() {
       ...(!before&&!after?[travelLink,packLink]:[]));
     const group=h('section',{class:'brief secondary'},h('h3',null,'O grupo'),moneyLink,taskLink,
       h('button',{type:'button',class:'add-money',onclick:()=>editExpense()},'Adicionar despesa'));
+    daily.after(h('section',{class:'brief secondary'},h('h3',null,'Na montanha'),extras.shortcuts()));
+    if(!before&&!after)cover.querySelector('.gd').after(daily.nextElementSibling);
     quick.remove();cover.append(essentials);if(!after)cover.append(group);else daily.append(moneyLink,taskLink,group.lastElementChild);
     if(before||after)cover.append(bus,cover.querySelector('.gd'));
     v.append(account);
@@ -982,6 +999,35 @@ function renderPlano() {
       items.length ? h("div", { class: "list" }, items.map(p => h("button", { type: "button", class: "row plan", onclick: () => editPlan(p) }, h("span", { class: "slot" }, SLOTS[p.slot]), h("span", { class: "t" }, p.title, p.note ? h("span", { class: "muted small" }, p.note) : null)))) : null,
       h("form", { class: "add-row sm", onsubmit: async e => { e.preventDefault(); const x = inp.value.trim(); if (!x) return; if (await run(sb.from("trip_plan").insert({ date: k, slot: slot.value, title: x }))) { inp.value = ""; await load("plan"); render(); } } }, inp, slot, h("button", { class: "icon-btn", type: "submit", "aria-label": "Adicionar" }, "+")));
   });
+  cards.forEach((card,i)=>{
+   const date=ymd(days[i]);
+   const form=card.querySelector('form');
+   const add=h('button',{class:'kit-meet',onclick:()=>extras.meet('',date)},'Combinar encontro');
+   form.before(add);
+   for(const flight of S.travel.filter(f=>f.kind==='voo'&&f.depart_at?.startsWith(date))){
+    const time=(iso,side)=>fmtAt(F_TIME,iso,legTz(flight.title,side));
+    const hours=time(flight.depart_at,'from')+(flight.arrive_at?' → '+time(flight.arrive_at,'to'):'');
+    add.before(h('a',{class:'kit-flight',href:'#viagem',onclick:()=>pages.viagem=1},flight.title,h('b',null,hours+' · horas locais')));
+   }
+   if(i===0||i===days.length-1){
+    const st=stay(),check=i===0?st.checkin:st.checkout;
+    if(check)add.before(h('p',{class:'snow-note'},(i===0?'Check-in · ':'Check-out · ')+check));
+    if(i===days.length-1)add.before(h('p',{class:'snow-note'},'Confirmar onde deixar as malas depois do check-out.'));
+   }
+   const tag=h('select',{'aria-label':'Tipo de plano'},['Atividade','Almoço','Après-ski','Jantar'].map(x=>h('option',{value:x},x)));
+   tag.onchange=()=>{
+    const slot=form.querySelector('select:last-of-type');
+    slot.value=['dia','dia','tarde','noite'][tag.selectedIndex];
+    const inp=form.querySelector('input');inp.placeholder=tag.selectedIndex?'Local ou descrição':'O que vamos fazer?';
+   };
+   const value=form.querySelector('input');
+   form.addEventListener('submit',()=>{if(tag.selectedIndex&&value.value.trim()&&!value.value.startsWith(tag.value+' · '))value.value=tag.value+' · '+value.value},{capture:true});
+   form.prepend(tag);
+   for(const [j,row] of [...card.querySelectorAll('.row.plan')].entries()){
+    const name=row.querySelector('.t')?.firstChild?.textContent?.split(' · ').at(-1);
+    if(extras.isRestaurant(name))row.after(h('button',{class:'kit-link',onclick:()=>extras.route(name)},'Percurso até '+name));
+   }
+  });
   v.replaceChildren(head("Plano diário", "6 a 11 de janeiro de 2027"), h("div", { class: "days" }, cards));
 }
 function editPlan(p) {
@@ -1112,5 +1158,5 @@ function snowIn(box, count) {
 
 /* ================= boot ================= */
 document.body.classList.add("ready");
-sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { S.me = null; stopGuide?.(); ski.leave(); $("#app").hidden=true; } });
+sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { extras.clear(); S.me = null; stopGuide?.(); ski.leave(); $("#app").hidden=true; } });
 start();
