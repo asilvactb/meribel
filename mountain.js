@@ -1,9 +1,10 @@
-import {panorama} from './panorama.js?v=ski4';
-import {mountSheet,riderLabels,profileControls,avatar} from './map-sheet.js?v=ski4';
-import {drawSlopes} from './pistes.js?v=ski4';
+import {routes} from './route.js?v=ski5';
+import {panorama} from './panorama.js?v=ski5';
+import {mountSheet,riderLabels,profileControls,avatar} from './map-sheet.js?v=ski5';
+import {drawSlopes} from './pistes.js?v=ski5';
 const winter=typeof document!=='undefined'&&document.documentElement.dataset.edition==='winter';
 import {busPanel,buildGrid,nearby,describe,analyse,summary,leaderboard} from './alpine.js?v=return1';
-import {mapGuide} from './guide.js?v=ski4';
+import {mapGuide} from './guide.js?v=ski5';
 let geoReady, features, stopMapGuide;
 async function ensureGeo(){
  if(!geoReady)geoReady=fetch('./trois-vallees.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{buildGrid(data);features=data}).then(()=>true).catch(()=>{geoReady=null;return false});
@@ -18,7 +19,7 @@ export function mountain(sb, base, person) {
  const root=document.querySelector('#v-montanha');
  const q=s=>root.querySelector(s);
  const clock=t=>new Date(t).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'});
- let groupRequested=false,openMap,sheet,profiles,plan;
+ let routeRequested=false,groupRequested=false,openMap,sheet,profiles,plan,nav;
  function fit(points){
    if(!map||!points.length)return;
    const tall=map.getSize().y>480;
@@ -34,7 +35,7 @@ export function mountain(sb, base, person) {
    window.scrollTo({top:0});
  }
  function leave(){
-   plan?.destroy();plan=null;sheet?.destroy();profiles?.destroy();sheet=profiles=openMap=null;
+   nav?.destroy();nav=null;plan?.destroy();plan=null;sheet?.destroy();profiles?.destroy();sheet=profiles=openMap=null;
    stopMapGuide?.();++session;clearInterval(timer);document.onvisibilitychange=null;map?.remove();map=layer=line=current=null;delete root.dataset.page;lock=false;
    root.replaceChildren();
  }
@@ -53,7 +54,16 @@ export function mountain(sb, base, person) {
       shell.innerHTML='<summary>Localização dos autocarros</summary>';
       live.loading='lazy';shell.append(hint,live,root.lastElementChild);caption.remove();root.append(shell);
      }
-     const tick=busPanel(q(".bus-panel"));timer=setInterval(tick,10000);document.onvisibilitychange=()=>{if(!document.hidden)tick()};return;
+     const tick=busPanel(q(".bus-panel"));
+     const ways=document.createElement('nav');ways.className='winter-tabs';ways.setAttribute('aria-label','Sentidos habituais');
+     const sync=()=>[...ways.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(q('#from').value===(i?'ALTITUDE 1600':'CHAUDANNE')&&q('#to').value===(i?'CHAUDANNE':'ALTITUDE 1600'))));
+     for(const [i,t] of ['Voltar a casa','Ir para as pistas'].entries()){
+      const b=document.createElement('button');b.textContent=t;
+      b.onclick=()=>{q('#from').value=i?'ALTITUDE 1600':'CHAUDANNE';q('#from').onchange();q('#to').value=i?'CHAUDANNE':'ALTITUDE 1600';tick();sync()};
+      ways.append(b);
+     }
+     q('.bus-panel').before(ways);q('.bus-panel').addEventListener('change',sync);sync();
+     timer=setInterval(tick,10000);document.onvisibilitychange=()=>{if(!document.hidden)tick()};return;
    }
    const id=session;
    root.innerHTML=`<div class="snow-title"><div><small>Les 3 Vallées · GPS</small><h2>Montanha</h2></div><a href="#bus">Méribus ›</a></div>
@@ -124,6 +134,7 @@ export function mountain(sb, base, person) {
    initMap();
    const pos=p=>[p.lat,p.lon];
    function clearMap(){
+    if(!document.hidden)nav?.clear();
     riders=[];plan?.riders([]);labels?.clearLayers();layer?.clearLayers();
     q('#allgps').textContent='Grupo';q('#mypos').disabled=true;line?.remove();line=null;q('#riders').replaceChildren();q('#totals').replaceChildren();q('#seeTrack').hidden=true}
    function paint(data){
@@ -164,13 +175,17 @@ export function mountain(sb, base, person) {
      riders.push({id:p.id,pos:pos(p),desc,label,name,photo,color,stale,
       feature:hit&&!hit.uncertain&&!stale?hit.name:null,locate:()=>move(pos(p),17)});
      const b=document.createElement('button');b.append(avatar(name,photo),desc+' ›');const extra=document.createElement('span');extra.textContent=piste;extra.className='snow-note';b.append(extra);b.onclick=()=>move(pos(p),17);q('#riders').append(b);
+     if(nav&&p.id!==me){
+      const meet=document.createElement('button');meet.className='plan-jump';meet.textContent='Ir ter com '+label;
+      meet.onclick=e=>{e.stopPropagation();nav.start(p.id)};q('#riders').append(meet);
+     }
      if(hit?.name&&!hit.uncertain&&plan?.hasLabel(hit.name)){
       const jump=document.createElement('button');jump.className='plan-jump';jump.textContent='Ver '+hit.name+' na carta';
       jump.onclick=()=>plan.jump(hit.name);q('#riders').append(jump);
      }
     }
     if(!data.people.length)q('#riders').textContent='Sem posições recentes do grupo.';
-    renderLabels();
+    renderLabels();nav?.update();
    }
    async function run(action='read'){
     if(session!==id)return;if(lock){if(action!=='read')setTimeout(()=>run(action),400);return;}
@@ -208,12 +223,13 @@ export function mountain(sb, base, person) {
    if(winter){
     sheet=mountSheet(root,map);
     openMap=sheet.collapse;
-    if(map)plan=panorama(root,map,sheet);
+    if(map){plan=panorama(root,map,sheet);nav=routes(root,map,sheet,plan,()=>current?.people||[],me,person)}
     profiles=profileControls(root,sb,me,person(me),refreshPhotos);
+    if(routeRequested){routeRequested=false;nav?.start()}
     if(map)map.invalidateSize({animate:false});
    }
    run();timer=setInterval(()=>{if(!document.hidden)run()},12000);
    document.onvisibilitychange=()=>{if(session!==id)return;if(document.hidden){clearMap();current=null}else run()};
  }
- return {show,leave,locate,requestGroup};
+ return {show,leave,locate,requestGroup,requestRoute(){routeRequested=true}};
 }

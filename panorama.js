@@ -1,4 +1,4 @@
-import {avatar} from './map-sheet.js?v=ski4';
+import {avatar} from './map-sheet.js?v=ski5';
 // Plan labels are in PDF points. They do not represent projected GPS fixes.
 const key=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 export function panorama(root,map,sheet){
@@ -101,7 +101,9 @@ export function panorama(root,map,sheet){
     useGPS();
     chooseGPS?.(row);
    };
-   box.append(button);
+   const route=document.createElement('button');route.textContent='Percurso até à pista';
+   route.onclick=()=>{illustrated.closePopup();root.dispatchEvent(new CustomEvent('route-run',{detail:row.name}))};
+   box.append(button,route);
   }else box.textContent=label[0]+' · Sem classificação associada.';
   L.popup(popupOptions()).setLatLng(position(label)).setContent(box).openOn(illustrated);
  }

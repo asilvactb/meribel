@@ -2,10 +2,12 @@
 export function mountSheet(root,map){
  const q=s=>root.querySelector(s);
  const privacy=root.lastElementChild,canvas=q('.snow-map');
+ const route=document.createElement('div');route.className='route-panel';
+ const go=document.createElement('button');go.className='route-go';go.textContent='Percurso';
  const pages=[
   [q('.gd'),q('.run-key'),q('#tilemsg'),q('#riders + a'),q('#tilemsg ~ details')],
   [q('#riders'),q('.snow-status'),q('#snow-controls'),privacy],
-  [q('.snow-daily'),q('.snow-board')]
+  [q('.snow-daily'),q('.snow-board')],[route]
  ];
  const area=q('#area'),mine=q('#mypos'),group=q('#allgps');
  const sheet=document.createElement('section');
@@ -25,7 +27,7 @@ export function mountSheet(root,map){
  search.innerHTML='<svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg>';
  search.onclick=()=>{select(0,2);q('.gd-search')?.focus({preventScroll:true})};
  const shortcuts=document.createElement('div');
- shortcuts.className='map-shortcuts';shortcuts.append(area,search,mine);
+ shortcuts.className='map-shortcuts';shortcuts.append(area,go,search,mine);
  const head=sheet.firstElementChild,handle=head.firstElementChild,tabs=[...head.lastElementChild.children],body=sheet.lastElementChild;
  const panels=pages.map(nodes=>{
   const section=document.createElement('section');
@@ -100,7 +102,7 @@ export function mountSheet(root,map){
  q('.gd').addEventListener('change',e=>{if(e.target.matches('select')&&e.target.value)collapse()},true);
  q('.gd').addEventListener('focusin',e=>{if(e.target.matches('input'))snap(2)});
  select(0,map?0:1);
- return {collapse,group:()=>select(1,1),destroy(){
+ return {collapse,route:()=>select(3,2),group:()=>select(1,1),destroy(){
    observer.disconnect();document.removeEventListener('keydown',key);
    root.style.removeProperty('--peek');
  }};
