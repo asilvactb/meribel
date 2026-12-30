@@ -602,3 +602,109 @@ body:has(#v-montanha[data-page=montanha]:not([hidden])) #app :is(#top,#tabbar){d
 .summit.under:after{top:auto;bottom:100%;border:6px solid transparent;border-bottom:8px solid #19344e}
 #peaks .route-pin{line-height:20px;font-size:12px}
 #app .route-panel .sound-toggle+button{text-align:center;border:1px solid #dde4ee;border-radius:12px}
+#peaks{background:#edf2f5}
+#peaks .ski-compass,#app .fast-home{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;background:white;color:#19344e;padding:0 12px;border-radius:22px;font:600 14px var(--sans);box-shadow:0 2px 12px #11294125}
+#peaks .ski-compass{margin:10px 14px 0 0}
+.ski-compass i{width:12px;height:24px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);background:linear-gradient(#c93436 50%,#b4c0cd 50%)}
+.ski-compass.south i{transform:rotate(180deg)}
+#app .fast-home{position:absolute;top:calc(var(--top) + 126px);right:14px;background:#ffe4be;color:#40270e}
+#app .fast-home svg,.home-dot svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.home-dot{display:grid;place-items:center;width:36px;height:36px;margin:auto;background:#ffe4be;color:#40270e;border:2px solid #663a1a;border-radius:50%;box-shadow:0 2px 10px #1227414a,0 0 0 3px #ffffffcc}
+.home-dot:after{content:'';position:absolute;bottom:0;border:6px solid transparent;border-top:9px solid #663a1a;border-bottom:0}
+#app .house-panel{background:white;border-radius:16px;padding:8px 16px 14px;display:grid}
+#app .house-panel header,#app .house-panel>a,#app .house-panel>button{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;min-height:50px;border-bottom:1px solid #e4e6eb;color:#172d47;font:600 15px var(--sans)}
+#app .house-panel h3{font:23px Georgia;text-transform:none;letter-spacing:-.04em}
+#app .house-panel header button{min-height:44px;color:#23486c;font-size:14px}
+#app .house-panel span,#app .house-panel p{font:400 13px/1.35 var(--sans);color:#516376}
+#app .house-panel p{margin:10px 0 0}
+#app .in-route .turn-card{width:calc(100% - 166px);right:92px;font-size:14px}
+@media(max-height:520px){#peaks .ski-compass{min-height:40px;margin-top:0}#app .fast-home{top:calc(var(--top) + 98px)}}
+/* Mobile mountain controls */
+#peaks .home-dot svg{stroke:currentColor;fill:none}
+.offset-house .home-dot{transform:translateX(var(--shift))}
+.offset-house:before{content:'';position:absolute;bottom:0;left:calc(50% + min(0px,var(--shift)));width:62px;border-bottom:2px solid #663a1a}
+#app #v-montanha .map-tools{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px}
+#app #v-montanha .map-tools>*,
+#app #v-montanha .map-shortcuts>*,
+#peaks .ski-compass{background:#fffefbf2;color:#132b41;backdrop-filter:blur(16px);box-shadow:0 2px 6px #0e25341c,0 6px 22px #0e25341a;border:1px solid #1124380c}
+#app #v-montanha .map-tools>a{padding:0;width:46px;height:46px}
+#app #v-montanha .map-tools #allgps{justify-self:end;min-width:55px;gap:6px;padding:0 12px}
+#allgps:before,.ski-actions .route-go:before{content:'';display:block;width:20px;height:20px;background:currentColor;mask:var(--ico) center/contain no-repeat;-webkit-mask:var(--ico) center/contain no-repeat}
+#allgps{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' fill='none' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='4'/%3E%3Cpath d='M1 20q0-6 7-6t7 6M16 5a4 4 0 0 1 0 7m2 3q5 0 5 5'/%3E%3C/svg%3E")}
+.ski-actions .route-go{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' fill='none' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='m12 2 10 10-10 10L2 12ZM9 15v-4h7m-2-2 2 2-2 2'/%3E%3C/svg%3E")}
+#app #v-montanha .map-switch{padding:3px}
+#app #v-montanha .map-switch button{font:600 14px var(--sans);padding:0 15px}
+#app #v-montanha .map-switch [aria-pressed=true]{background:#152d42}
+#app #v-montanha .map-sheet{background:#fcfbf8;border-radius:26px 26px 0 0;padding-inline:16px;box-shadow:0 -4px 26px #142b4820}
+#app #v-montanha .sheet-head .grip{height:31px}
+#app #v-montanha .grip i{height:4px;width:38px;background:#b4b8ba}
+#app #v-montanha .ski-actions{display:flex;align-items:center;gap:8px}
+#app #v-montanha .ski-actions button{position:static;display:flex;align-items:center;justify-content:center;gap:6px;font:600 14px var(--sans);min-height:48px;box-shadow:none;padding:0 12px;border-radius:15px;white-space:nowrap;letter-spacing:-.02em}
+#app #v-montanha .ski-actions .map-search{flex:1;background:#efefec;color:#405368;font-weight:500;justify-content:flex-start}
+#app #v-montanha .ski-actions .route-go{background:#172f46;color:#fff;flex:1}
+#app #v-montanha .ski-actions .fast-home{color:#5f3d19;background:#f8e6cb}
+#app #v-montanha .sheet-head svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#app #v-montanha .sheet-head .winter-tabs{background:none;display:flex;align-items:center;justify-content:space-between;padding:0;gap:4px;margin-top:8px}
+#app #v-montanha .sheet-head .winter-tabs button{font:500 13px var(--sans);color:#445465;background:transparent;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 5px}
+#app #v-montanha .sheet-head .winter-tabs button[aria-pressed=true]{background:#e8eef3;color:#19344e}
+#app #v-montanha .sheet-head .winter-tabs button:nth-child(2){flex:1.28}
+#app #v-montanha.sheet-open .map-shortcuts{visibility:hidden}
+#app #v-montanha .house-panel header{padding-bottom:10px}
+#app #v-montanha .house-panel header button{background:#f8e6cb;border-radius:30px;padding:0 14px}
+#app #v-montanha .house-panel>a,#app #v-montanha .house-panel>button{min-height:65px}
+#app .in-route .turn-card{top:calc(var(--top) + 60px);width:calc(100% - 155px);right:100px}
+@media(max-width:760px){
+ #app #v-montanha .leaflet-control-zoom{display:none}
+ #app .in-route .turn-card{width:calc(100% - 124px);left:14px;right:auto}
+ #app #v-montanha .map-shortcuts #area{font-weight:500}
+}
+@media(max-width:372px){
+ #app #v-montanha .ski-actions button{font-size:13px;padding:0 8px;gap:4px}
+ #app #v-montanha .ski-actions .fast-home{font-size:0;gap:0;min-width:46px}
+ #app #v-montanha .sheet-head .winter-tabs button{font-size:12px}
+ #app #v-montanha .map-switch button{padding-inline:10px}
+}
+.ski-arrow{display:block;width:16px;height:16px;filter:drop-shadow(0 1px 1px #182e4930);background:white;clip-path:polygon(5% 0,100% 50%,5% 100%,25% 50%)}
+.ski-arrow:after{content:'';position:absolute;inset:2px;background:currentColor;clip-path:inherit}
+#app .house-panel header small{display:block;color:#805630;font:600 10px var(--sans);text-transform:uppercase;letter-spacing:.14em;margin-bottom:6px}
+#app .house-panel header{padding-block:6px 12px}
+#app .house-panel>a,#app .house-panel>button{justify-content:flex-start;gap:14px}
+#app .house-panel svg{width:36px;height:36px;padding:7px;fill:none;stroke:#203d58;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.55;border-radius:12px;background:#edf2f6}
+#app .house-panel b{font:600 16px var(--sans)}
+#app .house-panel b span{display:block;margin-top:3px}
+#app .house-panel p{margin-bottom:0}
+#app .house-panel header h3{font-size:26px}
+#app,.map-tools,.map-shortcuts{--sans:'DM Sans','Helvetica Neue',Arial,sans-serif;font-family:var(--sans);-webkit-font-smoothing:antialiased}
+#app #views :is(.view-head,.snow-title) h2{letter-spacing:-.043em}
+#app .top .brand-mark{font:400 27px/1 Italiana,Georgia,serif;letter-spacing:-.05em}
+#app .top .me{font-size:13px;font-weight:600;gap:15px}
+#app .top .me #logout{font-weight:500;min-height:44px;font-size:13px}
+#app .top,#app .top.scrolled{border-bottom:1px solid #142b4212;background:#fcfbf8f2;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#app #tabbar{background:#fcfbf8f5;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid #20354a17;box-shadow:0 -8px 20px #142b4208}
+#app #tabbar a[data-v=montanha]{border-radius:17px;background:#172f46;font-weight:600}
+#app #tabbar a.on:not([data-v=montanha]){background:none;color:#162f48}
+#app #tabbar a.on:not([data-v=montanha]) svg{stroke-width:2.1}
+#app :is(.trip-grid a,.ski-actions button,.map-tools button,.winter-tabs button,.home-route,.gold-map,.route-panel button,.house-panel a,.house-panel button){transition:transform .16s ease,background-color .2s ease}
+#app :is(.trip-grid a,.ski-actions button,.map-tools button,.winter-tabs button,.home-route,.gold-map,.route-panel button,.house-panel a,.house-panel button):active{transform:scale(.965)}
+@media(prefers-reduced-motion:reduce){#app :is(a,button){transition:none!important}#app :is(a,button):active{transform:none!important}}
+.valley-guide,.valley-key{position:absolute;z-index:610;pointer-events:none;background:#fffefaed;box-shadow:0 3px 14px #18304b22;color:#122d45;font:600 16px/1.1 var(--sans);border-radius:16px}
+.valley-guide{top:calc(var(--top) + 62px);left:14px;padding:8px 14px}
+.valley-guide small{display:block;font:500 12px/1.25 var(--sans);margin-top:2px;color:#425870}
+.valley-key{bottom:calc(var(--peek) + 36px);left:50%;transform:translateX(-44%);padding:8px 10px;display:flex;align-items:center;gap:4px;font-size:12px}
+.valley-guide[hidden],.valley-key[hidden],.sheet-open .valley-key{display:none}
+.valley-key i:first-child,.ski-arrow{position:relative;display:block;width:18px;height:18px;clip-path:polygon(0 0,100% 50%,0 100%,24% 50%)}
+.valley-key i:first-child{width:13px;height:13px;background:#075ecc}
+.ski-arrow.ascent,.valley-key i+i{clip-path:none;background:#152b41;border-radius:50%;box-shadow:0 0 0 1.5px white}
+.ski-arrow.ascent:after,.valley-key i+i:after{content:'';position:absolute;inset:4px;background:white;clip-path:polygon(0 0,64% 0,100% 50%,64% 100%,0 100%,36% 50%)}
+.valley-key i+i{position:relative;width:14px;height:14px;margin-left:5px}
+.valley-key i+i:after{inset:3px}
+.resort-town{display:grid;place-items:center}
+.resort-town span{font:700 15px/1.1 var(--sans);letter-spacing:-.03em;white-space:nowrap;color:white;background:#152d44;padding:6px 10px;text-align:center;border-radius:7px;box-shadow:0 0 0 2px white,0 3px 10px #10253b55}
+.resort-town small{display:block;font-size:11px;letter-spacing:.04em;color:#ffe1a9;margin-top:1px}
+#peaks .leaflet-control-zoom{margin-top:126px}
+@media(max-width:430px){.valley-key{left:auto;right:74px;transform:none}}
+@media(max-width:355px){.valley-key{font-size:10px;padding:7px 5px;right:66px}}
+@media(max-height:500px){.valley-key{display:none}}
+#peaks.regional .gd-badge{display:none}
+#app #v-montanha .ski-actions .map-search{justify-content:center}
+#peaks .valley-guide strong{font:650 15px/1.1 var(--sans)}
