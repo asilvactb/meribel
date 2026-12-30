@@ -1,0 +1,112 @@
+/* Handheld map */
+#app #v-montanha .map-sheet{background:#f8f8f6;padding-inline:16px;border:1px solid #fff9;border-bottom:0;border-radius:28px 28px 0 0;box-shadow:0 -8px 36px #0f26362e}
+#app #v-montanha .sheet-head .grip{height:26px}
+#app #v-montanha .grip i{background:#bbc2c6;width:42px}
+#app #v-montanha .ski-actions .route-go{font-size:17px;font-weight:600;letter-spacing:-.02em;gap:11px;min-height:50px;border-radius:40px;justify-content:flex-start;padding-inline:20px;background:#152f46;color:#fff}
+#app #v-montanha .ski-actions .route-go:after{content:'→';margin-left:auto;font-size:21px;font-weight:400;color:#ffd9ac}
+#app #v-montanha .ski-actions .fast-home{font-size:15px;gap:7px;min-height:50px;padding-inline:19px;border-radius:40px;background:#f5e5d1;color:#673e19}
+#app #v-montanha .drawer-title{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px}
+#app #v-montanha .drawer-title strong{font:400 27px/1.1 Georgia,serif;color:#172e43;letter-spacing:-.04em}
+#app #v-montanha .drawer-title button,#dlg .form-close{width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:#e8ebeb;color:#172e43;flex:none}
+#app #v-montanha .map-sheet[data-level="0"] .drawer-title,
+#app #v-montanha .map-sheet:not([data-level="0"]) .ski-actions,
+#app #v-montanha .map-sheet:not([data-level="0"]):is([data-panel="3"],[data-panel="4"]) .winter-tabs{display:none}
+#app #v-montanha .sheet-head .winter-tabs{gap:4px;margin-top:5px}
+#app #v-montanha .sheet-head .winter-tabs button{font:600 14px var(--sans);min-height:46px;color:#294256;letter-spacing:-.015em;white-space:nowrap;gap:6px;border-radius:14px}
+#app #v-montanha .sheet-head .winter-tabs button[aria-pressed=true]{background:#18344c;color:white}
+#app #v-montanha .map-sheet:not([data-level="0"]) .sheet-head{padding-bottom:8px;border-bottom:1px solid #172e4315}
+#app #v-montanha #map-content{scrollbar-width:none;scroll-padding-bottom:16px}
+#app #v-montanha #map-content :is(input,select){min-height:48px;font-size:16px;border-radius:14px}
+#app #v-montanha #map-content input[type=search]{border:1px solid #cdd6dc;background:white;color:#142e45;padding:0 14px 0 16px;min-height:53px;width:100%;margin:0}
+#app #v-montanha #map-content input[type=search]:focus{box-shadow:0 0 0 2px #637f9c40;border-color:#44627d;outline:none}
+#app #v-montanha .route-panel{gap:10px;padding:2px 3px 20px}
+#app #v-montanha .route-panel h3,#app #v-montanha .house-panel h3{font:400 28px Georgia,serif;letter-spacing:-.04em;margin:4px 0 8px}
+#app #v-montanha .route-panel .route-place{border-radius:16px;padding-block:12px;padding-right:25px;min-height:62px;background:white}
+#app #v-montanha .route-panel .route-place:before{color:#60748a}
+#app #v-montanha .route-panel .destinations{gap:8px;margin-top:4px}
+#app #v-montanha .destinations button.route-kind{background:white;border:1px solid #e5e9ec;color:#162f46;border-radius:16px;min-height:60px}
+#app #v-montanha .destinations svg{color:#976039}
+#app #v-montanha .route-panel .route-town{padding-block:14px;color:#19354e}
+#app #v-montanha .route-town:after{top:20px}
+#app #v-montanha #map-content .route-list button{padding:14px 6px;text-align:left;border-bottom:1px solid #dae1e6;border-radius:0}
+#app #v-montanha #map-content .route-primary{border-radius:26px;background:#173249;color:white}
+#app #v-montanha #map-content .gd-modes button{min-height:44px;border-radius:12px;font-weight:600}
+#app #v-montanha #map-content .run-results button{min-height:60px}
+#app #v-montanha #map-content .plan-jump{margin:0 0 10px 52px;width:calc(100% - 52px);background:#e8eef3;border-radius:15px;text-align:center;padding:11px 6px;text-decoration:none;font-weight:600;color:#19344b}
+#app #v-montanha #map-content #riders{padding:8px 16px}
+#app #v-montanha .house-panel{background:white;border-radius:20px;padding:18px}
+#app #v-montanha .house-panel header button{min-height:44px;white-space:nowrap}
+@media(max-width:365px){
+ #app #v-montanha .map-sheet{padding-inline:11px}
+ #app #v-montanha .sheet-head .winter-tabs button{font-size:12px;gap:3px;padding-inline:3px}
+ #app #v-montanha .sheet-head .winter-tabs svg{width:16px}
+ #app #v-montanha .ski-actions .route-go{padding-inline:14px;font-size:16px}
+ #app #v-montanha .ski-actions .fast-home{padding-inline:14px}
+ #app #v-montanha .house-panel h3{font-size:21px}
+}
+/* Shared editor */
+html:has(#dlg[open]){overflow:hidden}
+#dlg::backdrop{background:#081b2e70;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#dlg{border:0;border-radius:26px;background:#f8f8f6;color:#172e43;overflow:hidden;padding:0;max-height:none;box-shadow:0 15px 70px #11223835}
+#dlg-body{display:flex;flex-direction:column;gap:0;max-height:calc(var(--visible-h,100dvh) - 24px);padding:0;overflow:hidden}
+#dlg-body header,#dlg-body .dlg-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;padding:14px 20px;border-bottom:1px solid #dde2e4;background:#f8f8f6}
+#dlg-body h3{font:400 28px/1.1 Georgia,serif;letter-spacing:-.043em;text-transform:none;color:#142e45;margin:0;outline:none;overflow-wrap:anywhere;max-height:2.2em;overflow:auto}
+#dlg .form-close svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round}
+#dlg-body .form-fields{overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:18px 20px;display:grid;grid-template-columns:minmax(0,1fr);gap:17px;scroll-padding:14px}
+#dlg-body .frow{min-width:0;gap:7px}
+#dlg-body .flabel{font:600 14px/1.3 var(--sans);letter-spacing:-.01em;color:#32485b;text-transform:none}
+#dlg-body .frow :is(select,input:not([type=checkbox]),textarea){box-sizing:border-box;min-width:0;max-width:100%;min-height:49px;appearance:none;border:1px solid #dce1e4;border-radius:14px;background-color:white;color:#132b42;padding:12px 14px;font:500 16px/1.3 var(--sans);box-shadow:0 1px 3px #16263705}
+#dlg-body .frow select{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23536a7a' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 13px center/18px no-repeat;padding-right:38px}
+#dlg-body .frow :is(input,textarea,select):focus{outline:2px solid #325879;outline-offset:1px}
+#dlg-body .fcheck{min-height:44px;justify-content:space-between}
+#dlg-body .fcheck input{width:24px;height:24px;flex:none;accent-color:#183650}
+#dlg-body .people-field .flabel{display:flex;align-items:center;gap:9px}
+#dlg-body .selection-size{font-weight:500;color:#596e7c;font-size:13px}
+#dlg-body .select-all{margin-left:auto;min-height:44px;min-width:48px;color:#805427;font-weight:600}
+#dlg-body .chips{display:flex;flex-wrap:wrap;gap:7px}
+#dlg-body .chips .chip{min-height:44px;font:600 14px var(--sans);padding:8px 14px;background:white;color:#394e60;border:1px solid #d9e0e5;border-radius:24px}
+#dlg-body .chips .chip.on{background:#17334b;color:white;border-color:transparent}
+#dlg-body .chips .chip.on:before{content:'✓';margin-right:5px;color:#ffdeaf}
+#dlg-body [data-field=amount]{position:relative;background:linear-gradient(100deg,#102c45fa,#15355099),var(--dusk) center 60%/cover;color:#fff;border-radius:19px;padding:16px 18px;gap:3px}
+#dlg-body [data-field=amount] .flabel{color:#ffe0b9}
+#dlg-body .frow[data-field=amount] input{background:none;color:white;padding:0 38px 0 0;border:none;box-shadow:none;font:500 38px/1.15 var(--sans);letter-spacing:-.04em;outline:none}
+#dlg-body [data-field=amount] input::placeholder{color:#ffffffba}
+#dlg-body [data-field=amount]:focus-within{outline:2px solid #6f879b;outline-offset:2px}
+#dlg-body .currency{position:absolute;right:19px;bottom:23px;font:400 30px Georgia;color:#ffdeb3}
+#dlg-body .dlg-actions{margin:0;border-bottom:none;border-top:1px solid #dde2e4;flex-wrap:nowrap}
+#dlg-body .dlg-actions button{min-height:50px;border-radius:18px;font:600 16px var(--sans);min-width:29%;padding:0 12px}
+#dlg-body .form-save{background:#153149;color:white;flex:1}
+#dlg-body .form-cancel{color:#253d53}
+#dlg-body .form-delete{color:#9e3529;background:#f7e9e6}
+#dlg-body .form-note:not(:empty){margin:0 18px 8px;max-height:70px;overflow:auto}
+@media(max-width:640px){
+ #dlg{margin:auto 0 0;width:100%;max-width:100%;border-radius:28px 28px 0 0;bottom:var(--visible-bottom,0px);top:auto}
+ #dlg[open]{animation:editor-in .22s ease-out}
+ #dlg-body{max-height:calc(var(--visible-h,100dvh) - max(env(safe-area-inset-top),12px))}
+ #dlg-body .dlg-actions{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+}
+@media(max-height:500px){#dlg-body header,#dlg-body .dlg-actions{padding-block:6px}#dlg-body h3{font-size:23px}}
+@keyframes editor-in{from{transform:translateY(25px);opacity:.6}}
+@media(prefers-reduced-motion:reduce){#dlg[open]{animation:none}}
+#app #v-montanha .alpine-person.stacked{visibility:hidden!important;pointer-events:none}
+#app #v-montanha .alpine-person.self .trip-face{background:#90461f}
+#app #v-montanha .alpine-person.self span+span{background:#793b1c}
+#app #v-montanha .map-sheet:not([data-level="0"]):not([data-panel="3"]):not([data-panel="4"]) .sheet-head{display:grid;grid-template-columns:1fr 44px;align-items:center;gap:0 6px}
+#app #v-montanha .sheet-head .grip{grid-column:1/-1}
+#app #v-montanha .map-sheet:not([data-level="0"]) .drawer-title{grid-column:2;grid-row:2;margin:0}
+#app #v-montanha .map-sheet:not([data-level="0"]) .sheet-head .winter-tabs{grid-row:2;grid-column:1;margin:0}
+#app #v-montanha .drawer-title strong{display:none}
+#app #v-montanha .map-sheet:is([data-panel="3"],[data-panel="4"]) .drawer-title strong{display:block;color:#82532d;font:700 11px var(--sans);text-transform:uppercase;letter-spacing:.14em}
+#app #v-montanha .map-sheet:not([data-level="0"]) .sheet-head .winter-tabs button{font-size:13px;gap:4px;padding-inline:3px}
+#app #v-montanha .map-sheet:not([data-level="0"]) .sheet-head .winter-tabs button svg{display:none}
+#app #v-montanha .map-sheet:not([data-level="0"]) .sheet-head .winter-tabs button[aria-pressed=true]{background:#18344c;color:white}
+#app #v-montanha .map-sheet:not([data-level="0"]) .drawer-title button{margin-left:auto}
+#app #v-montanha .map-sheet .house-panel header:before{display:none}
+#dlg-body .dlg-actions button{text-align:center;display:grid;place-items:center}
+#dlg-body .dlg-actions button[hidden]{display:none}
+#dlg-body .fcheck{flex-direction:row;text-align:left;gap:16px}
+#dlg-body .fcheck .flabel{flex:1}
+#dlg-body .discard{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;background:#faf9f5fc;padding:22px;overflow:auto;z-index:5}
+#dlg-body .discard strong{font:400 25px Georgia,serif;letter-spacing:-.04em;margin-bottom:8px}
+#dlg-body .discard button{width:100%;max-width:320px;min-height:48px;text-align:center;border-radius:20px;font:600 16px var(--sans);color:white;background:#19344b}
+#dlg-body .discard button:last-child{color:#973d2b;background:#f7e9e6}
