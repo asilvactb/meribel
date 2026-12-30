@@ -71,7 +71,7 @@ export function routes(root,map,sheet,plan,people,me,person){
   read=Date.now();
  }
  const hint=t=>el('p',t,'route-note');
- const stop=()=>{map.routeHeights=[];map.fire('routechange');job++;check=deviation();lost=rerouting=false;sound.stop();root.classList.remove('in-route');caption.onclick=open;caption.hidden=true;layer.clearLayers();steps=[];active=false;index=0;launch.textContent='Percurso'};
+ const stop=()=>{plan.routeStep(null);map.routeHeights=[];map.fire('routechange');job++;check=deviation();lost=rerouting=false;sound.stop();root.classList.remove('in-route');caption.onclick=open;caption.hidden=true;layer.clearLayers();steps=[];active=false;index=0;launch.textContent='Percurso'};
  function form(message=''){
   $('#map-content').scrollTop=0;
   stop();box.replaceChildren(el('h3','Para onde vamos?'));
@@ -119,6 +119,7 @@ export function routes(root,map,sheet,plan,people,me,person){
   input.oninput=()=>{limit=15;paint()};paint();$('#map-content').scrollTop=0;
  }
  function focus(row){
+  if(row&&plan.routeStep(row))return;
   plan.useGPS();sheet.collapse();map.closePopup();
   map.fitBounds(row?row.line:steps.flatMap(s=>s.line),{paddingTopLeft:[32,170],paddingBottomRight:[32,205],maxZoom:17,animate:false});
  }
