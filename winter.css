@@ -118,17 +118,35 @@ body{line-height:1.45}
 #app .matrix-wrap{max-width:100%;overflow:auto}
 #app .day.today{border:0}
 #app .day-top .dn{color:var(--ink)}
-#login{background:linear-gradient(0deg,#13254188,transparent 75%),var(--village) center/cover,#203659;color:white;gap:22px}
-#login .login-media,#login .login-shade,#login .snow{display:none}
-#login .login-top{color:white;letter-spacing:.12em}
-#login .giant{font:400 clamp(58px,15vw,120px)/1 Georgia,serif;letter-spacing:-.065em}
-#login .acc{margin:12px 0;color:white;font:400 17px/1.45 var(--sans);letter-spacing:.04em}
-#login .login-form{background:var(--bg);border:0;padding:24px;color:var(--ink);border-radius:10px;gap:16px}
-#login :is(.login-select,.login-row){background:#fff;border:1px solid var(--line-2);color:var(--ink);border-radius:6px}
-#login :is(.login-select option,.login-row input){background:white;color:var(--ink)}
-#login .login-select{appearance:auto}
-#login input::placeholder{color:var(--grey)}
-#login .login-bottom{width:100%;gap:24px}
+#login{
+  padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));
+  overflow:auto;isolation:isolate;color:var(--ink);background:#63778e;
+}
+#login::before{
+  content:"";position:fixed;inset:-16px;z-index:-1;
+  background:linear-gradient(#23354a22,#10263a63),var(--village) center/cover;
+  filter:blur(5px);
+}
+.welcome{
+  margin:auto;flex:none;width:min(100%,390px);text-align:center;
+  padding:clamp(26px,4.6dvh,44px) clamp(20px,7vw,36px);
+  background:rgba(251,250,247,.89);border:1px solid #ffffffbf;border-radius:24px;
+  -webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);
+  box-shadow:0 20px 70px #10213930;
+}
+.welcome svg{display:block;margin:auto}
+.welcome h1{font:400 clamp(48px,15vw,66px)/1.12 Georgia,serif;letter-spacing:-.052em;margin:10px 0}
+.welcome-date{margin:0 0 32px;text-transform:uppercase;letter-spacing:.18em;font:500 11px/1.5 var(--sans);color:#445267}
+#login-form{display:grid;grid-template-columns:100%;gap:12px}
+#login-form :is(select,input,button){width:100%;min-width:0;height:52px;border-radius:12px;font:400 16px var(--sans)}
+#login-form :is(select,input){background:#ffffffd9;border:1px solid #23374e33;color:var(--ink);padding:0 15px}
+#login-form select{appearance:auto}
+#login-form input::placeholder{color:#566177}
+#login-form button{margin-top:6px;color:white;background:#182c45;font-weight:600}
+#login-form :focus-visible{outline:2px solid #456687;outline-offset:2px}
+#login-msg{margin:0;color:#883a32;font:500 14px/1.45 var(--sans)}
+#login-msg:empty{display:none}
+@media(max-height:520px){.welcome{padding-block:20px}.welcome svg{display:none}.welcome h1{font-size:38px;margin-top:0}.welcome-date{margin-bottom:18px}}
 #dlg{background:var(--bg);color:var(--ink);border-radius:12px}
 @media(max-width:760px){
  #app main{padding-top:calc(76px + env(safe-area-inset-top))}
@@ -174,8 +192,6 @@ body{line-height:1.45}
  #app .view-head .vh-row{justify-content:initial}
  #app .nav a{padding:9px 10px}
 }
-#login .login-top{color:#162743;text-shadow:0 0 6px white}
-#login .giant{ text-shadow:0 1px 14px #0e1e35a6 }
 .snow-map:has(.leaflet-popup) :is(.leaflet-control-zoom,#expandMap){visibility:hidden}
 #peaks .leaflet-popup-content{font:400 14px/1.45 var(--sans);color:var(--ink);margin:18px 22px 18px 18px}
 #peaks .leaflet-popup-content strong{display:block;font:500 19px/1.25 var(--sans);letter-spacing:-.03em;margin-bottom:-13px}
