@@ -1,4 +1,4 @@
-import {tileIndex} from './orientation.js?v=ski9';
+import {tileIndex} from './orientation.js?v=ski10';
 // Terrarium elevation, in metres. Only load tiles within Les 3 Vallées.
 export function terrain(map){
  const south=!!map.options.crs.south;

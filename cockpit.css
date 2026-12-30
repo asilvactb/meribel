@@ -1,0 +1,53 @@
+#app #v-montanha.navigating:not(.sheet-open) :is(.map-tools,.map-shortcuts,.map-sheet,.turn-card,.alpine-compass,.alpine-area,.valley-key,.valley-guide,.ski-compass,.plan-caption){visibility:hidden}
+.ski-hud[hidden],.sheet-open .ski-hud{display:none!important}
+#app #v-montanha .ski-hud{position:absolute;inset:0;pointer-events:none;z-index:800;font-family:'DM Sans',system-ui,sans-serif;--slate:#10283e;--pad:clamp(12px,4vw,20px)}
+#app #v-montanha .ski-hud button{pointer-events:auto;font:inherit;display:flex;align-items:center;text-align:left;gap:12px;padding:0;min-height:44px;border:0;cursor:pointer}
+#app .ski-hud button:active{filter:brightness(.91)}
+#app .ski-hud svg:not(.hud-elevation){width:23px;height:23px;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#app .ski-hud small{display:block;font:700 12px/1.3 'DM Sans',sans-serif;letter-spacing:.085em;text-transform:uppercase}
+#app .ski-hud strong{display:block;letter-spacing:-.045em;line-height:1.12;font-size:clamp(21px,6.3vw,27px);overflow-wrap:anywhere}
+#app .ski-hud i{font-style:normal}
+#app #v-montanha .ski-hud .hud-now,#app #v-montanha .ski-hud .hud-next,.hud-foot{position:absolute;left:var(--pad);right:var(--pad);max-width:500px;margin:auto;width:calc(100% - var(--pad)*2);box-shadow:0 6px 26px #0f243d22}
+#app #v-montanha .ski-hud .hud-now{top:calc(14px + env(safe-area-inset-top));padding:10px 15px;height:86px;background:#10283efc;border-radius:22px 22px 0 0;color:#fff}
+#app .hud-now i{display:grid;place-items:center;flex:none;width:50px;height:50px;background:var(--grade);border-radius:16px;color:#fff;box-shadow:inset 0 0 0 1px #ffffff42}
+#app .hud-now i svg{width:30px!important;height:30px!important}
+#app .hud-now small{color:#d7e6f4;margin-bottom:4px}
+#app #v-montanha .ski-hud .hud-next{top:calc(100px + env(safe-area-inset-top));background:#fffefa;color:#142c43;padding:9px 16px;gap:8px;border-radius:0 0 20px 20px;font-size:15px;font-weight:600}
+#app .hud-next small{color:#657380;font-size:10px;flex-shrink:0;margin-right:3px}
+#app .hud-next i{width:9px;height:9px;border-radius:50%;flex:none}
+.hud-tools{display:grid;position:absolute;bottom:calc(178px + env(safe-area-inset-bottom));right:var(--pad);gap:10px}
+#app #v-montanha .ski-hud .hud-tools button{border-radius:50%;color:#142c43;background:#fffefa;box-shadow:0 3px 14px #11294130;width:46px;height:46px;justify-content:center}
+#app #v-montanha .ski-hud .hud-tools button:last-child{background:#10283e;color:white}
+.hud-foot{background:#fffefa;border-radius:23px;bottom:calc(13px + env(safe-area-inset-bottom));padding:16px 19px 13px;pointer-events:auto;color:#10283e;box-sizing:border-box}
+#app #v-montanha .hud-foot button{width:100%;justify-content:space-between;color:inherit;background:transparent}
+#app .hud-foot small{color:#586d7d;margin-bottom:3px}
+.hud-foot i{display:flex;align-items:center;background:#edf0f1;padding:11px 13px;gap:6px;border-radius:15px;font-size:14px;font-weight:600}
+.hud-elevation{margin-top:11px;height:38px;display:block;width:100%;overflow:visible}
+.navigating .alpine-credit{bottom:calc(151px + env(safe-area-inset-bottom));font-size:9px}
+.navigating .alpine-person.self{background:#f45e1d!important;border:3px solid #fff!important;box-shadow:0 0 0 9px #fe6c2433,0 2px 6px #0004!important;width:23px!important;height:23px!important;margin-top:11px}
+.navigating .alpine-person.self>*{display:none}
+@media(max-height:520px){.hud-elevation{display:none!important}.hud-foot{padding:9px 14px}.hud-tools{bottom:105px;display:flex}.navigating .alpine-credit{bottom:90px}}
+#app #v-montanha .route-panel{background:transparent;padding:4px 1px 24px;gap:8px}
+#app #v-montanha .route-panel h3{font:600 28px/1.1 var(--sans);letter-spacing:-.05em;margin:8px 0 12px}
+#app #v-montanha .route-panel h4{font:700 11px/1.2 var(--sans);letter-spacing:.13em;color:#627181;text-transform:uppercase;margin:16px 0 3px}
+#app #v-montanha .route-panel .route-place{position:relative;padding-left:44px;background:white;border:1px solid #e4e6e7;min-height:64px;font-weight:600}
+.route-place:after{content:'';position:absolute;left:17px;top:calc(50% - 6px);width:12px;height:12px;border-radius:50%;background:#10283e;box-shadow:0 0 0 4px #dce5ef}
+.route-place.end:after{background:#e95a23;border-radius:3px;box-shadow:0 0 0 4px #fce4d9}
+.destinations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:6px 0 0}
+#app #v-montanha .destinations button.route-kind{display:flex;align-items:center;gap:8px;background:#eaf0f3;font-size:14px;font-weight:600;min-height:54px;padding:8px 10px}
+.destinations svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#app #v-montanha .route-town{padding:9px 22px 10px 0;border-bottom:1px solid #dfe4ea;font-weight:600;position:relative}
+.route-town:after{content:'›';font:22px var(--sans);position:absolute;top:12px;right:5px}
+#app #v-montanha .route-timeline .route-step{border:0;background:transparent;position:relative;border-radius:0;padding:14px 0 14px 52px;font-weight:600}
+.route-timeline .route-step:before{content:attr(data-number);position:absolute;left:6px;top:14px;color:white;background:var(--tone);border-radius:50%;width:30px;height:30px;display:grid;place-items:center;font-size:13px}
+.route-timeline .route-step:not(:last-child):after{content:'';position:absolute;left:20px;top:48px;bottom:-9px;border-left:2px solid #d6dfe6}
+#app #v-montanha .route-timeline .route-step[aria-current]{background:#eaf1f5;border-radius:14px}
+@media(max-width:355px){#app #v-montanha .destinations button.route-kind{font-size:13px;gap:5px;padding:7px}.destinations svg{width:17px}}
+.route-alert{background:#ffead6;color:#63320e;border-radius:12px;padding:12px 14px;font:600 14px/1.35 var(--sans)}
+#app #v-montanha.navigating.sheet-open .sheet-head :is(.ski-actions,.winter-tabs){display:none}
+#app #v-montanha.navigating.sheet-open :is(.map-tools,.turn-card,.alpine-compass){visibility:hidden}
+#app #v-montanha.navigating.sheet-open .route-panel button.route-primary{position:sticky;top:0;z-index:2;box-shadow:0 0 0 5px #fcfbf8}
+#app #v-montanha.navigating.sheet-open .route-panel h3{margin:0 0 10px}
+#app #v-montanha .route-panel button.route-primary{min-height:52px;font-weight:600}
+#app #v-montanha .route-panel button:active{opacity:.82}
+#app #v-montanha .route-panel .route-list button{font-weight:600;padding:13px 4px}

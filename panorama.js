@@ -1,12 +1,12 @@
-import {mountainView} from './alpine3d.js?v=ski9';
-import {stations} from './pistes.js?v=ski9';
-import {homeMarker,villages} from './orientation.js?v=ski9';
-import {flag} from './relief.js?v=ski9';
+import {mountainView} from './alpine3d.js?v=ski10';
+import {stations} from './pistes.js?v=ski10';
+import {homeMarker,villages} from './orientation.js?v=ski10';
+import {flag} from './relief.js?v=ski10';
 // Label centres taken from the illustrated 3 Vallées plan in PDF points.
 const relief=[
  ['Saulire',653,401,2740],['Méribel Centre',743,780,1450],['Mottaret',780,656,1750],['Col de la Loze',554,572,2304],['Roc de Fer',1057,718,2294],['Cherferie',1081,674,2251],['Méribel Village',692,835,1400],['Les Allues',754,890,1100],['Courchevel',185,623,1850],['La Tania',475,849,1400],['Le Praz',328,843,1300],['Moriond',94,676,1650],['Creux Noirs',618,344,2705],['Roc Merlet',337,291,2734],['Signal',140,397,2250],['Col de la Chambre',1001,334,2850],['3 Marches',1049,420,2704],['Mont de la Challe',1041,506,2573],['Roc de Tougne',1015,569,2437],['Les Menuires',1417,605,1850],['Saint-Martin',1368,777,1450],['Val Thorens',1303,487,2300],['Col de Thorens',1480,254,3002],['Col de Rosaël',1603,291,3000],['Pointe de la Masse',1783,386,2804],['Cime Caron',1833,293,3200],['Plan Bouchet',1694,212,2350]
 ];
-import {avatar} from './map-sheet.js?v=ski9';
+import {avatar} from './map-sheet.js?v=ski10';
 // Plan labels are in PDF points. They do not represent projected GPS fixes.
 const key=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 export function panorama(root,map,sheet){
