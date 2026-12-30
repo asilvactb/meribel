@@ -1,12 +1,12 @@
 import {southCRS,orient,valleyGuide,housePoint,mountHome} from './orientation.js?v=ski10';
 import {terrain} from './relief.js?v=ski10';
-import {routes} from './route.js?v=ski13';
+import {routes} from './route.js?v=ski14';
 import {panorama} from './panorama.js?v=ski13';
 import {mountSheet,riderLabels,profileControls,avatar} from './map-sheet.js?v=ski13';
 import {drawSlopes} from './pistes.js?v=ski10';
 const winter=typeof document!=='undefined'&&document.documentElement.dataset.edition==='winter';
 import {busPanel,buildGrid,nearby,describe,analyse,summary,leaderboard} from './alpine.js?v=return1';
-import {mapGuide} from './guide.js?v=ski10';
+import {mapGuide} from './guide.js?v=ski14';
 let geoReady, features, stopMapGuide;
 async function ensureGeo(){
  if(!geoReady)geoReady=fetch('./trois-vallees.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{buildGrid(data);features=data}).then(()=>true).catch(()=>{geoReady=null;return false});
@@ -207,6 +207,12 @@ export function mountain(sb, base, person) {
      }
     }
     if(!data.people.length)q('#riders').textContent='Sem posições recentes do grupo.';
+    if(riders.length){
+     const n=riders.filter(r=>!r.stale&&r.acc>0&&r.acc<=50).length;
+     const test=document.createElement('p');test.className='snow-note';
+     test.textContent='GPS do grupo · '+n+(n===1?' posição recente':' posições recentes')+' (até 60 s e ±50 m).'+(n<2?' Para testar em conjunto, confirma a partilha em dois telemóveis.':'');
+     q('#riders').prepend(test);
+    }
     renderLabels();if(wantGroup&&riders.length)plan?.frame();nav?.update();
    }
    async function run(action='read'){

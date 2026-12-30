@@ -119,7 +119,7 @@ export function plan([tracks,lifts,weather],date=new Date(),readAt=date){
   const w=weather?.[z]?.hourly,i=w?.time?.indexOf(day+'T'+String(hour).padStart(2,'0')+':00');
   const [t,g,v,c,s]=['temperature_2m','wind_gusts_10m','visibility','weather_code','snowfall'].map(k=>w?.[k]?.[i]);
   if(![t,g,v,c,s].every(Number.isFinite))return null;
-  return {g,v,wind:g>=55,fog:v<1000||c===45||c===48,snow:s>0,rain:(c>=51&&c<=67)||(c>=80&&c<=82),storm:c>=95,t,
+  return {g,v,s,wind:g>=55,fog:v<1000||c===45||c===48,snow:s>0,rain:(c>=51&&c<=67)||(c>=80&&c<=82),storm:c>=95,t,
    label:Math.round(t)+' °C · rajadas '+Math.round(g)+' km/h · visibilidade '+(v<1000?Math.round(v)+' m':(Math.round(v/100)/10).toLocaleString('pt-PT')+' km')+(s>0?' · neve':'')};
  });
  const wind=zones.some(w=>w?.wind),poor=zones[0]?.fog||zones[0]?.snow||zones[1]?.fog||zones[1]?.snow;
@@ -159,7 +159,7 @@ export function plan([tracks,lifts,weather],date=new Date(),readAt=date){
  const picks=rows.filter(r=>r.candidate).sort(rank).slice(0,3);
  const title=!tracks||!lifts?'Sem dados de abertura':wind?'Vento forte nos vales':picks.length?picks[0].area:zones.every(w=>!w)?'Sem previsão':'Sem seleção confirmada';
  const advice=wind?'Evita travessias entre vales.':!picks.length?'Consulta o boletim da estância.':poor&&picks[0].type==='bosque'?'Com neve ou nevoeiro, privilegia a floresta.':picks[0].note||picks[0].name+' · '+picks[0].why;
- return {rows,picks,when,title,advice,early,tomorrow,stamp:stamp.slice(8,10)+'/'+stamp.slice(5,7)+' · '+stamp.slice(11,16)};
+ return {rows,zones,picks,when,title,advice,early,tomorrow,stamp:stamp.slice(8,10)+'/'+stamp.slice(5,7)+' · '+stamp.slice(11,16)};
 }
 
 let pending,expires=0,readAt;
@@ -219,7 +219,19 @@ export function homeGuide(el){
    const title=el.querySelector('h3');
    title.textContent=p.picks.length?'Pistas do dia':p.title;
    el.querySelector('small').textContent=p.when+' · Hora local';
-   if(p.picks.length)el.querySelector('p').remove();
+   if(p.picks.length&&!p.zones.some(w=>w?.storm||w?.wind||w?.fog))el.querySelector('p').remove();
+   const forecastBox=document.createElement('div');forecastBox.className='weather14';
+   for(const i of [0,1]){
+    const cell=document.createElement('div'),w=p.zones[i];
+    cell.append(areas[i]+' · '+heights[i]+' m');
+    const number=document.createElement('b');
+    number.textContent=w?Math.round(w.t)+' °C':'Sem dados';
+    cell.append(number);
+    if(w)cell.append('Rajadas '+Math.round(w.g)+' km/h',document.createElement('br'),'Neve '+w.s.toLocaleString('pt-PT')+' cm/h',document.createElement('br'),'Visib. '+(w.v>=1000?(w.v/1000).toFixed(1)+' km':Math.round(w.v)+' m'));
+    forecastBox.append(cell);
+   }
+   const credit=document.createElement('a');credit.textContent='Previsão · Open-Meteo ↗';credit.href='https://open-meteo.com/';credit.target='_blank';credit.rel='noreferrer';forecastBox.append(credit);
+   list.before(forecastBox);
    for(const r of p.picks){
     const a=document.createElement('a');a.href='#montanha';a.dataset.run=r.key;
     a.innerHTML=`<span>${r.name}<em>${r.area} · ${r.grade} · ${r.grooming}</em></span><span><b>${mark(r)}</b></span>`;

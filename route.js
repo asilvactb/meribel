@@ -294,7 +294,7 @@ export function routes(root,map,sheet,plan,people,me,person){
  map.createPane('routePath').style.zIndex='450';launch.onclick=()=>start();
  root.addEventListener('route-run',onRun);
  async function onRun(e){
-  const name=e.detail?.name||e.detail,category=e.detail?.lift?'Remontes':'Pistas';
+  const name=e.detail?.name||e.detail,category=e.detail?.restaurant?'Restaurantes':e.detail?.lift?'Remontes':'Pistas';
   open();stop();const token=job;to=friend=null;
   try{
    await load();if(token!==job)return;

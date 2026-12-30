@@ -1,0 +1,52 @@
+<!doctype html><html lang="pt-PT"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<title>Méribel · Guia offline</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.5 system-ui;color:#162f46;background:#f4f2ee;max-width:640px;margin:auto;padding:20px 16px 70px}
+h1,h2{font:normal 32px Georgia;letter-spacing:-.04em;margin:10px 0}h2{font-size:25px}article{padding:16px;background:white;border-radius:20px;margin-top:16px;overflow-wrap:anywhere}
+a,button{display:block;color:white;text-align:center;text-decoration:none;background:#163147;padding:14px;border:0;border-radius:14px;font:600 16px system-ui;margin:8px 0;width:100%}#map{display:block;max-width:100%;margin:auto;border-radius:12px}details{margin-top:12px}summary{cursor:pointer;min-height:44px;font-weight:600}small{color:#665034}#sos{background:#913427}p{white-space:pre-line}#zoom{overflow:auto;max-height:70vh}#zoom.big img{max-width:none;width:3100px}
+</style>
+<h1>Méribel · Sem rede</h1><p id="status">Cópia local. Sem GPS do grupo nem informação em direto.</p>
+<a id="sos" href="tel:112">Ligar 112</a><button id="gps">Obter coordenadas GPS</button><p id="position"></p>
+<a href="./" id="retry">Voltar à plataforma</a>
+<article><h2>Carta das pistas</h2><p>Confirma no local as aberturas e os horários.</p><button id="toggle">Ampliar carta</button><div id="zoom"><img id="map" alt="Carta dos 3 Vales"></div></article>
+<article id="bus"><h2>Linha C · hora local</h2></article><main></main>
+<script type="module">
+import {homebound,schedule} from './alpine.js?v=return1';
+const q=s=>document.querySelector(s),key='meribel.pack.14';
+q('#retry').onclick=e=>{e.preventDefault();location.href='./?online='+Date.now()};
+q('#gps').onclick=()=>{
+ q('#position').textContent='A obter posição…';
+ const fail=()=>q('#position').textContent='Sem posição. Indica a pista e a baliza mais próxima.';
+ if(!navigator.geolocation)return fail();
+ navigator.geolocation.getCurrentPosition(({coords:c})=>q('#position').textContent=c.latitude.toFixed(5)+', '+c.longitude.toFixed(5)+' · ±'+Math.ceil(c.accuracy)+' m · '+new Date().toLocaleTimeString('pt-PT'),fail,{enableHighAccuracy:true,timeout:14000});
+};
+function el(tag,text){const n=document.createElement(tag);n.textContent=text;return n}
+function buses(){
+ const target=q('#bus');target.replaceChildren(el('h2','Linha C · horário previsto'));
+ for(const [text,k] of [['Chaudanne → Altitude 1600',homebound],['Altitude 1600 → Chaudanne','ALTITUDE 1600|CHAUDANNE']]){
+  const list=schedule(k).list.slice(0,4);
+  target.append(el('b',text),el('p',list.map(x=>(x.tomorrow?'Amanhã ':'')+x.time).join(' · ')||'Sem horário'));
+ }
+}
+buses();setInterval(buses,30000);
+function show(){
+ const main=q('main');main.replaceChildren();
+ const data=JSON.parse(localStorage.getItem(key)||'null');
+ if(!data)return main.append(el('p','Sem cópia pessoal. Guarda os dados quando tiveres rede.'));
+ function block(label,rows){const a=el('article','');a.append(el('h2',label));for(const row of rows.filter(Boolean))a.append(el('p',row));main.append(a)}
+ main.append(el('p','Guardado em '+data.stamp+' · hora de França'));
+ block('Alojamento',data.stay);
+ const fmt=(s,city)=>s?new Date(s).toLocaleString('pt-PT',{timeZone:/porto/i.test(city)?'Europe/Lisbon':'Europe/Paris',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+ for(const [t,d,a,notes] of data.trips){const [from,to]=t.split('→');block(t,[fmt(d,from)+(a?' → '+fmt(a,to):''),notes])}
+ block('Plano',data.plan.sort().map(([d,title])=>d.slice(8)+' jan · '+title));
+ for(const [title,tel] of data.numbers.slice(1)){const a=el('a',title+' · '+tel);a.href='tel:'+tel;main.append(a)}
+ const remove=el('button','Apagar cópia pessoal');remove.onclick=()=>{localStorage.removeItem(key);show()};main.append(remove);
+}
+show();window.addEventListener('pageshow',show);window.addEventListener('storage',show);
+q('#toggle').onclick=()=>{const z=q('#zoom');const big=z.classList.toggle('big');q('#toggle').textContent=big?'Reduzir carta':'Ampliar carta';if(big){z.scrollLeft=z.scrollWidth*.39-z.clientWidth/2;z.scrollTop=z.scrollHeight*.72-z.clientHeight/2}};
+try{
+ const raw=await (await fetch('./carte.txt')).text();
+ const stream=new Blob([Uint8Array.from(atob(raw),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'));
+ q('#map').src=URL.createObjectURL(new Blob([await new Response(stream).arrayBuffer()],{type:'image/svg+xml'}));
+}catch{q('#toggle').replaceWith(el('p','Carta indisponível neste dispositivo.'))}
+</script></html>
