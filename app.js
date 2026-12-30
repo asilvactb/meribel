@@ -1,8 +1,8 @@
 const winter=typeof document!=='undefined'&&document.documentElement.dataset.edition==='winter';
-import {homeGuide} from './guide.js?v=ski6';
+import {homeGuide} from './guide.js?v=ski7';
 let stopGuide;
 import {busText,homebound,schedule} from "./alpine.js?v=return1";
-import {mountain} from "./mountain.js?v=ski6";
+import {mountain} from "./mountain.js?v=ski7";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
 import { SUPABASE_URL, SUPABASE_KEY, LOGINS } from "./config.js";
 import { CATS, parseQuick, balances, settle, defaultStatus, NEXT_STATUS } from "./logic.js";
@@ -195,7 +195,7 @@ window.addEventListener("scroll", () => { heroState(); const y = scrollY, top = 
 function render() {
   if (!S.me) return;
   stopGuide?.();
-  if(["montanha","bus"].includes(S.view))return ski.show(S.view,S.me.id);
+  if(["montanha","bus"].includes(S.view))return ski.show(S.view,S.me.id,S.settings.guest_guide);
   ski.leave();
   if(S.view==="mais"){
     const section=(name,links)=>h('section',{class:'travel-set'},h('h3',null,name),h('div',{class:'snow-menu'},links.map(([key,title])=>h('a',{href:'#'+key},svg(ICON[key]),h('span',null,title),h('span',null,'›')))));

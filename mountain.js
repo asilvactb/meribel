@@ -1,10 +1,12 @@
-import {routes} from './route.js?v=ski6';
-import {panorama} from './panorama.js?v=ski6';
-import {mountSheet,riderLabels,profileControls,avatar} from './map-sheet.js?v=ski6';
-import {drawSlopes} from './pistes.js?v=ski6';
+import {southCRS,orient,valleyGuide,housePoint,mountHome} from './orientation.js?v=ski7';
+import {terrain} from './relief.js?v=ski7';
+import {routes} from './route.js?v=ski7';
+import {panorama} from './panorama.js?v=ski7';
+import {mountSheet,riderLabels,profileControls,avatar} from './map-sheet.js?v=ski7';
+import {drawSlopes} from './pistes.js?v=ski7';
 const winter=typeof document!=='undefined'&&document.documentElement.dataset.edition==='winter';
 import {busPanel,buildGrid,nearby,describe,analyse,summary,leaderboard} from './alpine.js?v=return1';
-import {mapGuide} from './guide.js?v=ski6';
+import {mapGuide} from './guide.js?v=ski7';
 let geoReady, features, stopMapGuide;
 async function ensureGeo(){
  if(!geoReady)geoReady=fetch('./trois-vallees.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{buildGrid(data);features=data}).then(()=>true).catch(()=>{geoReady=null;return false});
@@ -14,7 +16,7 @@ async function ensureGeo(){
 export function mountain(sb, base, person) {
  const bus='https://livemap.hubup.cloud/MERIBEL?embedded=true';
  const target=base+'/functions/v1/meribel-track';
- const home=[45.3996,6.5783];
+ const home=[45.38,6.58];
  let session=0, timer, map, layer, line, lock=false, current=null;
  const root=document.querySelector('#v-montanha');
  const q=s=>root.querySelector(s);
@@ -39,7 +41,7 @@ export function mountain(sb, base, person) {
    stopMapGuide?.();++session;clearInterval(timer);document.onvisibilitychange=null;map?.remove();map=layer=line=current=null;delete root.dataset.page;lock=false;
    root.replaceChildren();
  }
- function show(view,me){
+ function show(view,me,guide){
    if(root.dataset.page===view && root.childElementCount)return;
    leave();root.dataset.page=view;
    if(view==='bus'){groupRequested=false;
@@ -88,7 +90,7 @@ export function mountain(sb, base, person) {
    <details><summary>Dados das pistas e precisão</summary><p id="geo-state">A carregar a rede de pistas…</p><p class="snow-note">Correspondência aproximada. A carta não indica se a pista está aberta. <a href="./trois-vallees.json" target="_blank">Extrato local</a> · Data from OpenSkiData / OpenSkiMap.org, © OpenStreetMap contributors (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>), Skimap.org, Who's On First, © Mapterhorn.</p></details><section class="snow-daily"><h3>O meu dia</h3><p class="snow-note">Hora de Méribel · percurso privado</p><button id="trail" class="snow-cta">Ver resumo e percurso</button><div id="totals"></div><button id="seeTrack" hidden>Ver no mapa ↑</button></section>
    <section class="snow-board"></section><details><summary>Privacidade e dados</summary><p>Apenas tu vês o teu percurso. Se partilhares, os adultos do grupo veem a última posição recebida depois da ativação, até 5 minutos. Os pontos são apagados ao fim de 24 a 25 horas. As cartas são carregadas do OpenStreetMap e OpenSkiData.</p><div class="snow-links"><button id="renew">Gerar novo código</button><button id="erase">Apagar os meus pontos</button></div></details>`;
    const scores=leaderboard(q('.snow-board'),sb,person,me);
-   let auto=true,geo=false,labels,riders=[];
+   let align,auto=true,geo=false,labels,riders=[];
    function renderLabels(){
     if(!map||!labels)return;
     for(const rider of riders)rider.photo=profiles?.photos.get(rider.id);
@@ -110,20 +112,33 @@ export function mountain(sb, base, person) {
       map.fire('riderschange',{points:riders.map(r=>r.pos)});
      }
      stopMapGuide=mapGuide(q('.gd'),map,features,()=>{auto=false;sheet?.collapse()},plan);
-     q('#geo-state').textContent=ok?'A posição é comparada com os eixos de pistas e remontes dos 3 Vallées. Leituras com erro superior a 30 m não recebem uma identificação.':'Sem dados locais. Atualiza a página com rede.';
+     q('#geo-state').textContent=ok?'O vale é uma estimativa pelas zonas mais próximas. As setas indicam a subida dos remontes e a descida das pistas com desnível conhecido ou estimado pelo relevo. Não indicam abertura. Leituras com erro superior a 30 m não recebem uma identificação.':'Sem dados locais. Atualiza a página com rede.';
      if(current)paint({...current,code:null});
    });
    const move=(pos,z=16)=>{plan?.useGPS();sheet?.collapse();auto=false;map?.setView(pos,z,{animate:false})};
    function initMap(){
     if(!window.L){q('#tilemsg').textContent='Não foi possível carregar o mapa. Atualiza a página com rede.';return}
     const L=window.L;
-    map=L.map(q('#peaks'),{zoomAnimation:false,fadeAnimation:false,maxZoom:18,minZoom:5,scrollWheelZoom:true,attributionControl:true}).setView(home,14);
+    map=L.map(q('#peaks'),{crs:southCRS(L),zoomAnimation:false,fadeAnimation:false,maxZoom:18,minZoom:5,scrollWheelZoom:true,attributionControl:true}).setView(home,13);
     map.attributionControl.setPrefix(false);
-    const tiles=(url,label,credit,limit,cls)=>{
-     let failed=false;
-     L.tileLayer(url,{attribution:credit,maxNativeZoom:limit,maxZoom:18,className:cls,referrerPolicy:'origin',keepBuffer:1}).on('tileerror',()=>{if(id===session&&!failed){failed=true;q('#tilemsg').textContent='Falha parcial no mapa de '+label+'. Confirma a cobertura na carta oficial.'}}).addTo(map);
-    };
-    map.once('showgps',()=>tiles('https://tile.openstreetmap.org/{z}/{x}/{y}.png','base','© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',18,'snow-base'));
+    align=orient(map);valleyGuide(map);
+    let base,shade,shown=false;
+    function basemap(){
+     if(!shown)return;
+     if(!map.options.crs.south){
+      base=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',maxZoom:18,className:'snow-base',referrerPolicy:'origin',keepBuffer:1}).addTo(map);
+     }
+     shade=terrain(map);
+    }
+    map.on('rotatebase',()=>{base?.remove();shade?.remove();base=shade=null});
+    map.on('basechanged',basemap);
+    map.once('showgps',()=>{shown=true;basemap()});
+    // Preserve a street map for users checking their GPS outside the resort.
+    map.on('moveend',()=>{
+     const c=map.getCenter();
+     if(map.options.crs.south&&(c.lat<45.19||c.lat>45.47||c.lng<6.42||c.lng>6.78||map.getZoom()<10))
+      map.getContainer().querySelector('.ski-compass')?.click();
+    });
     if(!winter)map.fire('showgps');
     map.on('dragstart zoomstart',()=>{auto=false});
     layer=L.layerGroup().addTo(map);
@@ -135,8 +150,8 @@ export function mountain(sb, base, person) {
    const pos=p=>[p.lat,p.lon];
    function clearMap(disconnected=false){
     if(!document.hidden){if(disconnected)nav?.update();else nav?.clear()}
-    riders=[];plan?.riders([]);labels?.clearLayers();layer?.clearLayers();
-    q('#allgps').textContent='Grupo';q('#mypos').disabled=true;line?.remove();line=null;q('#riders').replaceChildren();q('#totals').replaceChildren();q('#seeTrack').hidden=true}
+    map?.fire("ownfix",{fix:null});riders=[];plan?.riders([]);labels?.clearLayers();layer?.clearLayers();
+    q('#allgps').textContent='0';q('#allgps').setAttribute('aria-label','Grupo');q('#mypos').disabled=true;line?.remove();line=null;q('#riders').replaceChildren();q('#totals').replaceChildren();q('#seeTrack').hidden=true}
    function paint(data){
     current=data;
     const mine=data.people.find(p=>p.id===me);
@@ -151,8 +166,9 @@ export function mountain(sb, base, person) {
     q('#privacy').textContent=data.active?'Válido até às '+clock(data.expires)+' (hora local). Ao terminar, desliga também o serviço no Traccar.':'O teste começa privado. Cada sessão precisa de uma nova configuração. Os pontos são guardados por 24 a 25 horas.';
     q('#share').textContent=data.sharing?'Ocultar do grupo':'Partilhar com o grupo';
     q('.snow-status').textContent=!data.active?'GPS desligado · Só tu podes iniciar a sessão':(data.sharing?'A partilhar':'Privado')+' · '+(mine?'Última posição às '+clock(mine.time):'À espera da primeira posição');
+    map?.fire('ownfix',{fix:mine&&mine.acc>0&&mine.acc<=30&&Math.abs(Date.now()-Date.parse(mine.time))<60000?mine:null});
     q('#mypos').disabled=!mine;q('#allgps').disabled=false;
-    q('#allgps').textContent='Grupo · '+data.people.length;
+    q('#allgps').textContent=String(data.people.length);q('#allgps').setAttribute('aria-label','Ver grupo no mapa · '+data.people.length);
     if(data.people.length&&(auto||groupRequested)){
      groupRequested=false;auto=false;fit(data.people.map(pos));
     }
@@ -165,7 +181,11 @@ export function mountain(sb, base, person) {
      const color=stale?'#655e56':p.id===me?'#203f65':'#973641';
      const desc=label+' · '+(age<60?age+' s':Math.floor(age/60)+' min')+(p.acc!=null?' · ±'+Math.round(p.acc)+' m':' · precisão desconhecida')+(stale?' · desatualizada':'');
      if(map){
-      if(p.acc>0)L.circle(pos(p),{radius:p.acc,color,weight:1,fillOpacity:.11}).addTo(layer);
+      if(p.acc>0){
+       const ring=L.circleMarker(pos(p),{color,weight:1,fillOpacity:.11,interactive:false});
+       const resize=()=>ring.setRadius(p.acc*map.options.crs.scale(map.getZoom())/(40075017*Math.cos(p.lat*Math.PI/180)));
+       resize();ring.on('add',()=>map.on('zoomend',resize)).on('remove',()=>map?.off('zoomend',resize)).addTo(layer);
+      }
       
       const marker=L.circleMarker(pos(p),{radius:8,color:'white',weight:2,fillColor:color,fillOpacity:1}).addTo(layer);
 
@@ -215,7 +235,7 @@ export function mountain(sb, base, person) {
    q('#share').onclick=()=>{if(current&&(current.sharing||confirm('Partilhar as próximas posições com os adultos da viagem até terminares a sessão ou desativares a partilha?')))run(current.sharing?'hide':'share')};
    q('#stop').onclick=()=>run('stop');
    q('#erase').onclick=()=>{if(confirm('Apagar o teu percurso e terminar a sessão? Para retirar resumos publicados usa a opção na classificação.'))run('erase')};
-   q('#area').onclick=()=>plan?.active()?plan.reset():move(home,14);
+   q('#area').onclick=()=>{if(plan?.active())plan.reset();else{move(home,13);align?.()}};
    q('#mypos').onclick=()=>{const p=current?.people.find(p=>p.id===me);if(p)move(pos(p),17)};
    q('#allgps').onclick=()=>{if(current?.people.length)locate();else sheet?.group()};
    q('#trail').onclick=()=>run('trail');
@@ -224,6 +244,8 @@ export function mountain(sb, base, person) {
     sheet=mountSheet(root,map);
     openMap=sheet.collapse;
     if(map){plan=panorama(root,map,sheet);nav=routes(root,map,sheet,plan,()=>current?.people||[],me,person)}
+    const house=housePoint(guide);
+    if(map&&house)mountHome(root,map,house,plan,sheet,nav,move);
     profiles=profileControls(root,sb,me,person(me),refreshPhotos);
     if(routeRequested){routeRequested=false;nav?.start()}
     if(map)map.invalidateSize({animate:false});
