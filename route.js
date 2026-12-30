@@ -71,7 +71,7 @@ export function routes(root,map,sheet,plan,people,me,person){
   read=Date.now();
  }
  const hint=t=>el('p',t,'route-note');
- const stop=()=>{plan.routeStep(null);map.routeHeights=[];map.fire('routechange');job++;check=deviation();lost=rerouting=false;sound.stop();root.classList.remove('in-route');caption.onclick=open;caption.hidden=true;layer.clearLayers();steps=[];active=false;index=0;launch.textContent='Percurso'};
+ const stop=()=>{plan.track([],0);plan.routeStep(null);map.routeHeights=[];map.fire('routechange');job++;check=deviation();lost=rerouting=false;sound.stop();root.classList.remove('in-route');caption.onclick=open;caption.hidden=true;layer.clearLayers();steps=[];active=false;index=0;launch.textContent='Percurso'};
  function form(message=''){
   $('#map-content').scrollTop=0;
   stop();box.replaceChildren(el('h3','Para onde vamos?'));
@@ -119,11 +119,13 @@ export function routes(root,map,sheet,plan,people,me,person){
   input.oninput=()=>{limit=15;paint()};paint();$('#map-content').scrollTop=0;
  }
  function focus(row){
+  if(plan.geoFocus(row,active))return;
   if(row&&plan.routeStep(row))return;
   plan.useGPS();sheet.collapse();map.closePopup();
   map.fitBounds(row?row.line:steps.flatMap(s=>s.line),{paddingTopLeft:[32,170],paddingBottomRight:[32,205],maxZoom:17,animate:false});
  }
  function draw(){
+  plan.track(steps,index);
   map.routeHeights=steps.filter(s=>s.lift&&!s.link&&s.heights[0]>0&&s.heights.at(-1)>0).map(s=>[s.name,[...s.line[0],s.heights[0]],[...s.line.at(-1),s.heights.at(-1)]]);
   map.fire('routechange');
   layer.clearLayers();
@@ -155,7 +157,7 @@ export function routes(root,map,sheet,plan,people,me,person){
    const p=own();
    if(!usable(p)||dist(gps(p),steps[0].line[0])>70)return form('Para começar, liga o Traccar e aproxima-te da partida. Precisas de uma posição recente com precisão até 30 m.');
    if(Date.now()>=expires||!steps.every(safe))return form('Volta a verificar as aberturas.');
-   active=true;root.classList.add('in-route');show(false);focus(steps[0]);update();
+   active=true;root.classList.add('in-route');show(false);draw();focus(steps[0]);update();
   },'route-primary'));
   else box.append(hint('Navegação indisponível. Confirma os horários e as ligações antes de sair.'));
   if(available||active)box.append(pocket(steps,()=>!lost&&!rerouting&&Date.now()<expires&&steps.every(safe)));
@@ -215,7 +217,7 @@ export function routes(root,map,sheet,plan,people,me,person){
   if(Date.now()>=expires||!steps.slice(index).every(safe)){form('Confirma novamente as aberturas para continuar.');sound.say('Navegação interrompida. Confirma as aberturas.');open();return}
   caption.hidden=false;
   if(!usable(p)){announce('Em pausa. Verifica o GPS.');return}
-  const pos=gps(p);
+  const pos=gps(p);plan.follow(pos);
   if(index>=steps.length-2&&dist(pos,steps.at(-1).line.at(-1))<25){active=false;sound.say('Estás perto do destino.');caption.textContent='Perto do destino · Terminar';caption.onclick=()=>{form();caption.onclick=open};box.replaceChildren(el('h3','Perto do destino'),button('Terminar',()=>form(),'route-primary'));return}
   let next=index;
   for(let i=index;i<Math.min(index+3,steps.length);i++){
@@ -248,13 +250,13 @@ export function routes(root,map,sheet,plan,people,me,person){
  map.createPane('routePath').style.zIndex='450';launch.onclick=()=>start();
  root.addEventListener('route-run',onRun);
  async function onRun(e){
-  const name=e.detail;
+  const name=e.detail?.name||e.detail,category=e.detail?.lift?'Remontes':'Pistas';
   open();stop();const token=job;to=friend=null;
   try{
    await load();if(token!==job)return;
-   const options=catalog.filter(t=>t.kind==='Pistas'&&norm(t.name)===norm(name));
+   const options=catalog.filter(t=>t.kind===category&&norm(t.name)===norm(name));
    if(options.length===1){to=options[0];form()}
-   else {search(false,'Pistas');const input=box.querySelector('input');input.value=name;input.oninput()}
+   else {search(false,category);const input=box.querySelector('input');input.value=name;input.oninput()}
   }catch{if(token===job)form('Sem acesso ao catálogo.')}
  }
  async function home(){
