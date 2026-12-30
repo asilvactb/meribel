@@ -1,12 +1,12 @@
-import {southCRS,orient,valleyGuide,housePoint,mountHome} from './orientation.js?v=ski9';
-import {terrain} from './relief.js?v=ski9';
-import {routes} from './route.js?v=ski9';
-import {panorama} from './panorama.js?v=ski9';
-import {mountSheet,riderLabels,profileControls,avatar} from './map-sheet.js?v=ski9';
-import {drawSlopes} from './pistes.js?v=ski9';
+import {southCRS,orient,valleyGuide,housePoint,mountHome} from './orientation.js?v=ski10';
+import {terrain} from './relief.js?v=ski10';
+import {routes} from './route.js?v=ski10';
+import {panorama} from './panorama.js?v=ski10';
+import {mountSheet,riderLabels,profileControls,avatar} from './map-sheet.js?v=ski10';
+import {drawSlopes} from './pistes.js?v=ski10';
 const winter=typeof document!=='undefined'&&document.documentElement.dataset.edition==='winter';
 import {busPanel,buildGrid,nearby,describe,analyse,summary,leaderboard} from './alpine.js?v=return1';
-import {mapGuide} from './guide.js?v=ski9';
+import {mapGuide} from './guide.js?v=ski10';
 let geoReady, features, stopMapGuide;
 async function ensureGeo(){
  if(!geoReady)geoReady=fetch('./trois-vallees.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{buildGrid(data);features=data}).then(()=>true).catch(()=>{geoReady=null;return false});
