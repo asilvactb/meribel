@@ -175,6 +175,7 @@ function moveInd() {
   ind.style.transform = `translate(${a.offsetLeft}px, ${a.offsetTop}px)`;
 }
 function route() {
+  document.querySelector('.gold-menu[open]')?.close();
   const v = location.hash.slice(1);
   S.view = VIEWS.some(([k]) => k === v) ? v : "resumo";
   VIEWS.forEach(([k]) => { $("#v-" + k).hidden = k !== S.view; });
@@ -197,7 +198,7 @@ function render() {
   if(["montanha","bus"].includes(S.view))return ski.show(S.view,S.me.id);
   ski.leave();
   if(S.view==="mais"){
-    $("#v-mais").replaceChildren(h("div",{class:"snow-title"},h("h2",null,"A viagem")),h("div",{class:"snow-menu"},shortcuts.map(([key,title])=>h("a",{href:"#"+key},svg(ICON[key]),h("span",null,title),h("span",null,"›")))));
+    $("#v-mais").replaceChildren(h("a",{href:"#resumo",class:"winter-back"},"‹  Início"),h("div",{class:"snow-title"},h("h2",null,"A viagem")),h("div",{class:"snow-menu"},shortcuts.map(([key,title])=>h("a",{href:"#"+key},svg(ICON[key]),h("span",null,title),h("span",null,"›")))));
     return;
   }
   ({ resumo: renderResumo, tratar: renderTratar, despesas: renderDespesas, viagem: renderViagem, plano: renderPlano, mala: renderMala, info: renderInfo })[S.view]();
@@ -391,7 +392,14 @@ function goldenCover(){
   sun.setAttribute('viewBox','0 0 100 60');
   const menu=h('dialog',{class:'gold-menu','aria-label':'Menu da viagem'});
   const close=()=>menu.close();
-  menu.append(...[['montanha','Mapa e grupo'],['bus','Autocarros'],['despesas','Despesas'],['mais','Viagem']].map(([key,label])=>
+  menu.addEventListener('click',e=>{
+    if(e.target!==menu)return;
+    const box=menu.getBoundingClientRect();
+    if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)close();
+  });
+  menu.append(h('div',{class:'menu-heading'},'Menu',
+    h('button',{type:'button','aria-label':'Fechar menu',onclick:close},svg('<path d="M6 6l12 12M6 18 18 6"/>'))),
+    ...[['montanha','Mapa e grupo'],['bus','Autocarros'],['despesas','Despesas'],['mais','Viagem']].map(([key,label])=>
     h('a',{href:'#'+key,onclick:()=>{close();if(key==='montanha')ski.requestGroup()}},label)),
     h('button',{type:'button',onclick:close},'Fechar'));
   return h('section',{class:'gold-cover','aria-label':'Méribel, Les 3 Vallées'},
@@ -453,15 +461,24 @@ function renderResumo() {
     v.prepend(goldenCover());
     title.remove();
     bus.replaceChildren(
-     h('div',{class:'return-route'},h('small',null,'Regresso a casa'),h('p',null,'Chaudanne → Altitude 1600'),h('span',{id:'bus-sign'})),
+     h('div',{class:'return-route'},h('small',null,svg(ICON.bus),'Regresso a casa'),h('p',null,'Chaudanne → Altitude 1600'),h('span',{id:'bus-sign'})),
      h('div',{class:'return-clock'},h('strong',{id:'next-bus'}),h('small',{id:'bus-wait'}))
     );
     nextBus();
     const quick=cover.querySelector('.snow-links');
     const org=h("details",{class:"winter-org"},h("summary",null,"Contas e tarefas"),...Array.from(v.children).filter(el=>el!==cover && !el.classList.contains('gold-cover')));
     const account=h('button',{class:'edition-logout',type:'button',onclick:()=>$('#logout').click()},pname(S.me.id)+' · Sair');
-    v.append(org,account);
-    quick.before(h("h3",{class:"winter-section"},"A viagem"));
+    const shortcuts=h('section',{class:'trip-block'},h('h3',null,'A viagem'),quick);
+    quick.className='trip-grid';
+    for(const a of quick.children){
+      const key=a.hash.slice(1);
+      a.prepend(svg(key==='viagem'?'<path d="M3 11l9-8 9 8v10H3zM9 21v-7h6v7"/>':ICON[key]));
+    }
+    const group=h('section',{class:'trip-block group-block'},h('h3',null,'O grupo'),
+      h('div',{class:'trip-grid'},h('a',{href:'#despesas'},svg(ICON.despesas),'Despesas'),h('a',{href:'#tratar'},svg(ICON.tratar),'A tratar')),org);
+    org.querySelector('summary').textContent='Resumo de contas e tarefas';
+    cover.append(shortcuts,group);
+    v.append(account);
   }
   stopGuide=homeGuide(cover.querySelector(".gd"));
 }
