@@ -1,4 +1,4 @@
-import {mountainView} from './alpine3d.js?v=ski10';
+import {mountainView} from './alpine3d.js?v=ski13';
 import {stations} from './pistes.js?v=ski10';
 import {homeMarker,villages} from './orientation.js?v=ski10';
 import {flag} from './relief.js?v=ski10';

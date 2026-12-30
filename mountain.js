@@ -1,8 +1,8 @@
 import {southCRS,orient,valleyGuide,housePoint,mountHome} from './orientation.js?v=ski10';
 import {terrain} from './relief.js?v=ski10';
-import {routes} from './route.js?v=ski10';
-import {panorama} from './panorama.js?v=ski10';
-import {mountSheet,riderLabels,profileControls,avatar} from './map-sheet.js?v=ski10';
+import {routes} from './route.js?v=ski13';
+import {panorama} from './panorama.js?v=ski13';
+import {mountSheet,riderLabels,profileControls,avatar} from './map-sheet.js?v=ski13';
 import {drawSlopes} from './pistes.js?v=ski10';
 const winter=typeof document!=='undefined'&&document.documentElement.dataset.edition==='winter';
 import {busPanel,buildGrid,nearby,describe,analyse,summary,leaderboard} from './alpine.js?v=return1';

@@ -1,4 +1,4 @@
-import {avatar} from './map-sheet.js?v=ski10';
+import {avatar} from './map-sheet.js?v=ski13';
 import {villages,valleyAt,houseSvg} from './orientation.js?v=ski10';
 import {stations} from './pistes.js?v=ski10';
 
@@ -8,10 +8,10 @@ const feature=(type,coordinates,properties)=>({type:'Feature',geometry:{type,coo
 const inRange=([y,x])=>y>=45.19&&y<=45.46&&x>=6.43&&x<=6.74;
 const dem={type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],tileSize:256,maxzoom:13,encoding:'terrarium'};
 const style={version:8,glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',sources:{mountain:dem,shading:{...dem}},
- terrain:{source:'mountain',exaggeration:1.05},
+ terrain:{source:'mountain',exaggeration:1.15},
  sky:{'sky-color':'#86b4df','horizon-color':'#f3f9ff','fog-color':'#d7eaff','fog-ground-blend':.18,'horizon-fog-blend':.45,'sky-horizon-blend':.65},
  layers:[{id:'snow',type:'background',paint:{'background-color':'#f4f8fc'}},
- {id:'relief',type:'hillshade',source:'shading',paint:{'hillshade-illumination-anchor':'viewport','hillshade-illumination-direction':315,'hillshade-exaggeration':.65,'hillshade-shadow-color':'#506f91','hillshade-highlight-color':'#fffdf7','hillshade-accent-color':'#829bb7'}}]};
+ {id:'relief',type:'hillshade',source:'shading',paint:{'hillshade-illumination-anchor':'viewport','hillshade-illumination-direction':315,'hillshade-exaggeration':.78,'hillshade-shadow-color':'#466686','hillshade-highlight-color':'#fffaf0','hillshade-accent-color':'#829bb7'}}]};
 const ink='#142d46',font=['Noto Sans Regular'];
 const duration=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?0:450;
 export function mountainView(root,leaf,sheet,onFail,pick){
@@ -114,7 +114,22 @@ export function mountainView(root,leaf,sheet,onFail,pick){
    const r=m.getElement().getBoundingClientRect();
    return {x:r.left+r.width/2-rect.left,y:r.bottom-rect.top};
   };
-  const pins=markers.filter(m=>m.getElement().classList.contains('alpine-person')).map(screen);
+  const riders=markers.filter(m=>m.getElement().classList.contains('alpine-person'))
+    .sort((a,b)=>Number(b.getElement().classList.contains('self'))-Number(a.getElement().classList.contains('self')));
+  const clusters=[];
+  for(const marker of riders){
+   const el=marker.getElement(),point=screen(marker);
+   const nearby=clusters.find(c=>Math.abs(c.point.x-point.x)<48&&Math.abs(c.point.y-point.y)<56);
+   el.classList.toggle('stacked',!!nearby);
+   if(nearby)nearby.names.push(el.dataset.label);
+   else clusters.push({el,point,names:[el.dataset.label]});
+  }
+  for(const {el,names} of clusters){
+   const text=names[0]+(names.length>1?' +'+(names.length-1):'');
+   if(el.lastChild.textContent!==text)el.lastChild.textContent=text;
+   el.setAttribute('aria-label','Grupo · '+names.join(', '));
+  }
+  const pins=clusters.map(c=>c.point);
   if(leaf.lodge&&homeClick&&markers[0]){
    const pt=screen(markers[0]);
    const el=markers[0].getElement();
@@ -125,7 +140,7 @@ export function mountainView(root,leaf,sheet,onFail,pick){
    marker.getElement().hidden=pt.y<160||pt.y>host.clientHeight-185||map.getZoom()<11||pins.some(p=>Math.abs(p.x-pt.x)<65&&Math.abs(p.y-pt.y)<59);
   }
  }
- map.on('moveend',position);map.on('idle',position);
+ map.on('moveend',position);map.on('resize',position);map.on('idle',position);
  function render(){
   markers.forEach(m=>m.remove());markers=[];
   if(host.hidden)return;
@@ -136,7 +151,7 @@ export function mountainView(root,leaf,sheet,onFail,pick){
   for(const p of people){
    if(!inRange(p.pos))continue;
    const el=document.createElement('button');el.className='alpine-person'+(p.label==='Eu'?' self':'');el.append(avatar(p.name,p.photo));
-   const span=document.createElement('span');span.textContent=p.label+(p.stale?' · antiga':'');el.append(span);
+   const span=document.createElement('span');span.textContent=p.label+(p.stale?' · antiga':'');el.dataset.label=span.textContent;el.append(span);
    el.onclick=e=>{e.stopPropagation();sheet.group()};marker(p.pos,el);
   }
   requestAnimationFrame(position);

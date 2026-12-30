@@ -2,7 +2,7 @@ const winter=typeof document!=='undefined'&&document.documentElement.dataset.edi
 import {homeGuide} from './guide.js?v=ski10';
 let stopGuide;
 import {busText,homebound,schedule} from "./alpine.js?v=return1";
-import {mountain} from "./mountain.js?v=ski10";
+import {mountain} from "./mountain.js?v=ski13";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
 import { SUPABASE_URL, SUPABASE_KEY, LOGINS } from "./config.js";
 import { CATS, parseQuick, balances, settle, defaultStatus, NEXT_STATUS } from "./logic.js";
@@ -429,28 +429,86 @@ function openForm(title, fields, onSave, opts = {}) {
     else if (f.type === "check") { el = h("input", { type: "checkbox" }); el.checked = !!f.value; }
     else if (f.type === "people") {
       const sel = new Set(f.value || []);
-      el = h("div", { class: "chips" }, S.people.map(p => h("button", { type: "button", class: "chip" + (sel.has(p.id) ? " on" : ""), onclick: e => { sel.has(p.id) ? sel.delete(p.id) : sel.add(p.id); e.currentTarget.classList.toggle("on"); } }, p.name.split(" ")[0])));
-      el.value = () => [...sel];
-      inputs[f.k] = el;
-      return h("div", { class: "frow" }, h("span", { class: "flabel" }, f.label), el);
+      const count=h('span',{class:'selection-size','aria-live':'polite'});
+      const toggle=h('button',{type:'button',class:'select-all',onclick:()=>{
+        if(sel.size===S.people.length)sel.clear();else S.people.forEach(p=>sel.add(p.id));
+        repaint();
+      }});
+      el=h('div',{class:'chips',role:'group','aria-label':f.label},S.people.map(p=>h('button',{type:'button',class:'chip',onclick:()=>{
+        if(sel.has(p.id))sel.delete(p.id);else sel.add(p.id);repaint();
+      }},p.name.split(' ')[0])));
+      function repaint(){
+        count.textContent=sel.size+' de '+S.people.length;
+        toggle.textContent=sel.size===S.people.length?'Limpar':'Todos';
+        S.people.forEach((p,i)=>{
+          const on=sel.has(p.id),b=el.children[i];
+          b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));
+        });
+      }
+      repaint();el.value=()=>[...sel];inputs[f.k]=el;
+      return h('div',{class:'frow people-field'},h('div',{class:'flabel'},f.label,count,toggle),el);
     }
     else { el = h("input", { type: f.type || "text", inputmode: f.inputmode, step: f.step, placeholder: f.placeholder || "" }); el.value = f.value ?? ""; }
     inputs[f.k] = el;
-    return h("label", { class: "frow" + (f.type === "check" ? " fcheck" : "") }, h("span", { class: "flabel" }, f.label), el);
+    return h("label", { "data-field":f.k,class: "frow" + (f.type === "check" ? " fcheck" : "") }, h("span", { class: "flabel" }, f.label), el);
   });
   const get = () => Object.fromEntries(Object.entries(inputs).map(([k, el]) => [k, typeof el.value === "function" ? el.value() : el.type === "checkbox" ? el.checked : el.value.trim()]));
-  let armed = false;
-  body.replaceChildren(
-    h("h3", null, title), ...rows,h("p",{class:"form-note",role:"status"}),
-    h("div", { class: "dlg-actions" },
-      opts.onDelete ? h("button", { type: "button", class: "link danger", onclick: async e => { if (!armed) { armed = true; e.currentTarget.textContent = "Carrega outra vez para apagar"; return; } if (await opts.onDelete()) dlg.close(); } }, "Apagar") : h("span"),
-      h("span", { class: "grow" }),
-      h("button", { type: "button", class: "pill ghost sm", onclick: () => dlg.close() }, "Cancelar"),
-      h("button", { type: "button", class: "pill sm", onclick: async e => { const b=e.currentTarget;b.disabled=true;try{if(await onSave(get()))dlg.close()}finally{b.disabled=false} } }, opts.saveText || "Guardar")));
-  dlg.showModal();
-  const first = body.querySelector("input:not([type=checkbox]),textarea"); if (first && !opts.noFocus) first.focus();
+  const initial=JSON.stringify(get());
+  const setCovered=on=>{for(const child of body.children)if(!child.classList.contains('discard'))child.inert=on};
+  let pendingDiscard=false;
+  let busy=false;
+  const dismiss=()=>{
+    if(busy)return;
+    if(initial===JSON.stringify(get()))return dlg.close();
+    if(pendingDiscard){body.querySelector('.discard button').click();return;}
+    pendingDiscard=true;
+    const prompt=h('div',{class:'discard',role:'alert'},h('strong',null,'Descartar alterações?'),
+      h('button',{type:'button',onclick:()=>{prompt.remove();setCovered(false);pendingDiscard=false;close.focus({preventScroll:true})}},'Continuar a editar'),
+      h('button',{type:'button',onclick:()=>dlg.close()},'Descartar'));
+    body.append(prompt);setCovered(true);prompt.querySelector('button').focus({preventScroll:true});
+  };
+  dlg.oncancel=e=>{e.preventDefault();dismiss()};
+  dlg.onclick=e=>{if(e.target===dlg)dismiss()};
+  const close=h('button',{type:'button',class:'form-close','aria-label':'Fechar',onclick:dismiss},svg('<path d="M6 6l12 12M18 6 6 18"/>'));
+  const save=h('button',{type:'submit',class:'form-save'},opts.saveText||'Guardar');
+  const msg=h('p',{class:'form-note',role:'status'});
+  const header=h('header',null,h('h3',{id:'editor-title',tabindex:'-1'},title),close);
+  const stack=h('div',{class:'form-fields'},rows);
+  const remove=opts.onDelete?h('button',{type:'button',class:'form-delete',onclick:()=>{
+    if(confirm('Apagar este registo?'))execute(opts.onDelete);
+  }},'Apagar'):null;
+  const cancel=h('button',{type:'button',class:'form-cancel',onclick:dismiss},'Cancelar');
+  body.replaceChildren(header,stack,msg,h('div',{class:'dlg-actions'},remove||cancel,save));
+  dlg.setAttribute('aria-labelledby','editor-title');
+  if(inputs.amount){
+    inputs.amount.placeholder='0,00';inputs.descr.placeholder='Ex. Almoço em Morel';
+    inputs.amount.parentElement.append(h('span',{class:'currency'},'€'));
+    inputs.amount.previousElementSibling.textContent='Valor';
+    inputs.descr.previousElementSibling.textContent='Descrição';
+  }
+  if(!fields.length)cancel.hidden=true;
+  async function execute(fn){
+    if(busy||pendingDiscard)return;
+    busy=true;save.disabled=close.disabled=true;
+    if(remove)remove.disabled=true;
+    msg.textContent='';
+    try{if(await fn())dlg.close()}
+    catch{msg.textContent='Não foi possível confirmar. Verifica a ligação e o registo antes de repetir.'}
+    finally{busy=false;save.disabled=close.disabled=false;if(remove)remove.disabled=false}
+  }
+  body.onsubmit=e=>{e.preventDefault();execute(()=>onSave(get()))};
+  const viewport=window.visualViewport;
+  const resize=()=>{
+    dlg.style.setProperty('--visible-h',(viewport?.height||innerHeight)+'px');
+    dlg.style.setProperty('--visible-bottom',Math.max(0,innerHeight-(viewport?.height||innerHeight)-(viewport?.offsetTop||0))+'px');
+    if(stack.contains(document.activeElement))document.activeElement.scrollIntoView({block:'nearest'});
+  };
+  viewport?.addEventListener('resize',resize);
+  viewport?.addEventListener('scroll',resize);
+  dlg.addEventListener('close',()=>{viewport?.removeEventListener('resize',resize);viewport?.removeEventListener('scroll',resize)},{once:true});
+  resize();dlg.showModal();
+  header.firstChild.focus({preventScroll:true});stack.scrollTop=0;
 }
-$("#dlg").addEventListener("click", e => { if (e.target.id === "dlg") e.target.close(); });
 const peopleOpts = (blank) => [...(blank ? [["", blank]] : []), ...S.people.map(p => [p.id, p.name])];
 const adultOpts = () => S.people.filter(p => p.adult).map(p => [p.id, p.name]);
 const toLocalInput = iso => { if (!iso) return ""; const d = new Date(iso); return `${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -485,7 +543,7 @@ function quickBar() {
 }
 function quickHelp() {
   openForm("Como escrever despesas", [], async () => true, { saveText: "Percebi", noFocus: true });
-  $("#dlg-body h3").after(h("div", { class: "help" },
+  $("#dlg-body .form-fields").append(h("div", { class: "help" },
     h("p", null, "Escreve o valor e o que foi. Várias de uma vez, separadas por vírgulas."),
     h("ul", null,
       h("li", null, h("code", null, "120 sherpa"), " — pagaste tu, dividido por todos"),
