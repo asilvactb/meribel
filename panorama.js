@@ -1,0 +1,136 @@
+// Plan labels are in PDF points. They do not represent projected GPS fixes.
+const key=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+export function panorama(root,map,sheet){
+ const host=document.createElement('div'),tools=root.querySelector('.map-tools');
+ host.className='piste-plan';host.hidden=true;
+ root.querySelector('.snow-map').append(host);
+ const toggle=document.createElement('div');
+ toggle.className='map-switch';
+ toggle.innerHTML='<button aria-label="Carta ilustrada">Carta</button><button aria-label="Mapa GPS">GPS</button>';
+ tools.firstChild.after(toggle);
+ const [art,gps]=toggle.children;
+ const caption=document.createElement('div');
+ caption.className='plan-caption';
+ caption.textContent='Carta ilustrada · Toca no nome de uma pista';
+ host.append(caption);
+ const L=window.L;
+ const zones=[['Méribel',776,677],['Mottaret',810,593],['Courchevel',243,575],['La Tania',480,760],['Les Menuires',1380,558],['Saint-Martin',1300,716],['Val Thorens',1304,433],['Orelle',1692,151],['Les 3 Vallées',957,502]];
+ const picker=document.createElement('select');
+ picker.className='map-zones';picker.hidden=true;picker.setAttribute('aria-label','Ir para uma estância');
+ picker.add(new Option('Estâncias',''));
+ for(const [name] of zones)picker.add(new Option(name,name));
+ const area=root.querySelector('#area');
+ area.after(picker);
+ picker.onchange=()=>{
+  if(!picker.value)return;
+  const [name,x,y]=zones[picker.selectedIndex-1];picker.selectedIndex=0;
+  const size=illustrated.getSize();
+  illustrated.closePopup();
+  illustrated.setView([-y,x],name==='Les 3 Vallées'?Math.log2(Math.min(size.x/1914,size.y/1004)):1.2,{animate:false});
+ };
+
+ let illustrated,labels=[],rows=[],detail,url,ready=false,prefer=true,selected=false,pending,people=false;
+ const popupOptions=()=>({maxWidth:Math.min(246,root.clientWidth-64),maxHeight:Math.max(90,root.clientHeight-310),autoPanPaddingTopLeft:[16,88],autoPanPaddingBottomRight:[16,160]});
+ function switchTo(plan){
+  prefer=plan;
+  if(plan&&!ready)return;
+  host.hidden=!plan;picker.hidden=!plan;area.hidden=plan;
+  root.querySelector('#peaks').style.visibility=plan?'hidden':'';
+  art.setAttribute('aria-pressed',String(plan));gps.setAttribute('aria-pressed',String(!plan));
+  if(plan)illustrated.invalidateSize({animate:false});else map.invalidateSize({animate:false});
+ }
+ function useGPS(){switchTo(false)}
+ function focusGPS(){selected=true;useGPS()}
+ function position(label){return [-label[2],label[1]]}
+ function match(name,list){
+  const found=list.filter(r=>key(Array.isArray(r)?r[0]:r.name)===key(name));
+  return found.length===1?found[0]:null;
+ }
+ function info(label,row){
+  const box=document.createElement('div');
+  if(row){
+   box.innerHTML=detail(row);
+   const button=document.createElement('button');button.textContent='Ver no mapa GPS';
+   button.onclick=()=>{
+    useGPS();
+    const select=root.querySelector('.gd select'),input=root.querySelector('.gd-search');
+    input.value='';input.dispatchEvent(new Event('input'));
+    select.value=row.key;select.dispatchEvent(new Event('change',{bubbles:true}));
+   };
+   box.append(button);
+  }else box.textContent=label[0]+' · Sem classificação associada.';
+  L.popup(popupOptions()).setLatLng(position(label)).setContent(box).openOn(illustrated);
+ }
+ function select(row){
+  if(!row||!prefer)return;
+  const label=match(row.name,labels);
+  if(!label){useGPS();return}
+  switchTo(true);
+  illustrated.setView(position(label),2.3,{animate:false});
+  info(label,row);
+ }
+ function group(available){
+  if(available&&!people&&!selected)useGPS();
+  people=available;
+ }
+ function jump(name){
+  const label=match(name,labels);
+  if(!ready||!label)return false;
+  sheet.collapse();switchTo(true);
+  illustrated.setView(position(label),2.2,{animate:false});
+  info(label,match(name,rows));return true;
+ }
+ function reset(){
+  illustrated?.closePopup();
+  illustrated?.setView([-677,776],1.2,{animate:false});
+ }
+ gps.onclick=()=>{sheet.collapse();useGPS()};
+ art.onclick=()=>{sheet.collapse();switchTo(true)};
+ useGPS();prefer=true;
+ art.disabled=true;
+ const abort=new AbortController();
+ const signal=abort.signal;
+ async function load(){
+  const [raw,points]=await Promise.all(['carte.txt','plan-labels.json'].map(async file=>{
+   const res=await fetch('./'+file,{signal});if(!res.ok)throw Error();return res.text()
+  }));
+  labels=JSON.parse(points);
+  const zipped=Uint8Array.from(atob(raw),c=>c.charCodeAt(0));
+  const stream=new Blob([zipped]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const blob=new Blob([await new Response(stream).arrayBuffer()],{type:'image/svg+xml'});
+  if(signal.aborted)return;
+  url=URL.createObjectURL(blob);
+  const bounds=[[-1003.46,0],[0,1913.39]];
+  host.hidden=false;host.style.visibility='hidden';
+  illustrated=L.map(host,{crs:L.CRS.Simple,zoomSnap:.05,zoomDelta:.5,minZoom:-3,maxZoom:2.9,maxBounds:bounds,maxBoundsViscosity:1,attributionControl:false,zoomAnimation:false,fadeAnimation:false});
+  reset();
+  const picture=L.imageOverlay(url,bounds,{alt:'Plan des pistes · Les 3 Vallées'});
+  picture.once('load',()=>{
+   if(signal.aborted)return;
+   host.style.visibility='';ready=true;art.disabled=false;
+   root.classList.add('plan-ready');
+   switchTo(prefer);if(pending)select(pending);
+  });
+  picture.once('error',failed);picture.addTo(illustrated);
+  illustrated.on('dragstart',sheet.collapse);
+  illustrated.on('click',e=>{
+   sheet.collapse();
+   const nearest=labels.map(l=>[l,illustrated.latLngToContainerPoint(position(l)).distanceTo(e.containerPoint)]).sort((a,b)=>a[1]-b[1])[0];
+   if(nearest&&nearest[1]<40)info(nearest[0],match(nearest[0][0],rows));
+  });
+ }
+ function failed(){
+  if(signal.aborted)return;
+  useGPS();toggle.hidden=true;
+  root.querySelector('#tilemsg').textContent='Carta ilustrada indisponível. A usar o mapa GPS.';
+ }
+ load().catch(failed);
+ return {group,useGPS,focusGPS,jump,reset,active:()=>ready&&!host.hidden,
+  data(list,describe){rows=list;detail=describe},
+  choose(row){pending=row;if(ready)select(row)},
+  hasLabel(name){return ready&&!!match(name,labels)},
+  destroy(){
+   abort.abort();illustrated?.remove();if(url)URL.revokeObjectURL(url);
+   root.classList.remove('plan-ready')
+  }};
+}
