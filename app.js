@@ -188,7 +188,7 @@ function route() {
 window.addEventListener("hashchange", route);
 window.addEventListener("resize", moveInd);
 let lastY = 0;
-const heroState = () => document.body.classList.toggle("on-hero", S.view === "resumo" && !!S.me && scrollY < innerHeight - 90);
+const heroState = () => document.body.classList.toggle("on-hero", S.view === "resumo" && !!S.me && scrollY < 48);
 window.addEventListener("scroll", () => { heroState(); const y = scrollY, top = $("#top"); top.classList.toggle("scrolled", y > 8); top.classList.toggle("hide", y > lastY && y > 140); lastY = y; }, { passive: true });
 
 function render() {
@@ -376,6 +376,8 @@ function nextBus(){
   if(el&&!document.hidden&&S.view==="resumo"){
     const now=new Date(),d=schedule(homebound,now).list[0];
     el.textContent=d?d.time:'—';
+    const departure=$('#cover-departure');
+    if(departure)departure.textContent=d?(d.tomorrow?'Amanhã ':'')+d.time:'Horários';
     document.querySelector('#bus-sign').textContent=d?'Linha C · '+d.sign:'Horário indisponível';
     const wait=document.querySelector('#bus-wait');
     if(wait)wait.textContent=!d?'Horários':d.tomorrow?'Amanhã':d.wait===0?'Agora':d.wait>90?'Hora local':'Daqui a '+d.wait+' min';
@@ -383,6 +385,25 @@ function nextBus(){
 }
 setInterval(nextBus,10000);
 document.addEventListener("visibilitychange",nextBus);
+function goldenCover(){
+  const sun=svg('<path d="M1 51h98M22 58h56M31 51a19 19 0 0 1 38 0"/>'+
+    Array.from({length:17},(_,i)=>'<path transform="rotate('+(i*10-80)+' 50 51)" d="M50 27V'+(i%2?12:3)+'"/>').join(''),'gold-sun');
+  sun.setAttribute('viewBox','0 0 100 60');
+  const menu=h('dialog',{class:'gold-menu','aria-label':'Menu da viagem'});
+  const close=()=>menu.close();
+  menu.append(...[['montanha','Mapa e grupo'],['bus','Autocarros'],['despesas','Despesas'],['mais','Viagem']].map(([key,label])=>
+    h('a',{href:'#'+key,onclick:()=>{close();if(key==='montanha')ski.requestGroup()}},label)),
+    h('button',{type:'button',onclick:close},'Fechar'));
+  return h('section',{class:'gold-cover','aria-label':'Méribel, Les 3 Vallées'},
+    h('div',{class:'gold-head'},h('small',null,'Les 3 Vallées'),
+      h('button',{type:'button','aria-label':'Abrir menu',onclick:()=>menu.showModal()},svg('<path d="M1 9h22M7 15h16"/>'))),
+    h('div',{class:'gold-title'},sun,h('h1',null,'Méribel'),h('small',null,'6 — 11 janeiro 2027')),
+    h('div',{class:'gold-actions'},
+      h('a',{href:'#bus',class:'gold-bus'},svg(ICON.bus),'Chaudanne',svg('<path d="M2 12h20m-7-7 7 7-7 7"/>','gold-arrow'),'Altitude 1600',h('b',{id:'cover-departure'},'Horários')),
+      h('a',{href:'#montanha',class:'gold-map',onclick:()=>ski.requestGroup()},svg('<path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/>'),'Mapa e grupo'),
+      h('button',{type:'button','aria-label':'Ver pistas do dia',class:'gold-down',onclick:()=>$('.snow-front').scrollIntoView({block:'start'})},svg('<path d="m5 9 7 7 7-7"/>'))),
+    menu);
+}
 function renderResumo() {
   const v = $("#v-resumo"), t = trip(), st = stay();
   const days = Math.round((parseYmd(t.start) - TODAY()) / 864e5);
@@ -428,11 +449,8 @@ function renderResumo() {
   if(winter){
     const hero=cover.querySelector('.snow-panorama'),bus=cover.querySelector('.snow-bus');
     const title=cover.querySelector('.snow-title');
-    const date=title.querySelector('span').textContent;
-    const photo=h('section',{class:'edition-cover','aria-label':'Méribel, Les 3 Vallées'},
-      h('small',null,'Les 3 Vallées'),h('h1',null,'Méribel'),h('p',null,'6 — 11 janeiro 2027'),
-      h('footer',null,h('span',null,'Morel, França'),h('span',null,date)));
-    hero.replaceWith(photo);
+    hero.remove();
+    v.prepend(goldenCover());
     title.remove();
     bus.replaceChildren(
      h('div',{class:'return-route'},h('small',null,'Regresso a casa'),h('p',null,'Chaudanne → Altitude 1600'),h('span',{id:'bus-sign'})),
@@ -440,7 +458,7 @@ function renderResumo() {
     );
     nextBus();
     const quick=cover.querySelector('.snow-links');
-    const org=h("details",{class:"winter-org"},h("summary",null,"Contas e tarefas"),...Array.from(v.children).slice(1));
+    const org=h("details",{class:"winter-org"},h("summary",null,"Contas e tarefas"),...Array.from(v.children).filter(el=>el!==cover && !el.classList.contains('gold-cover')));
     const account=h('button',{class:'edition-logout',type:'button',onclick:()=>$('#logout').click()},pname(S.me.id)+' · Sair');
     v.append(org,account);
     quick.before(h("h3",{class:"winter-section"},"A viagem"));
