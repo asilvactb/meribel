@@ -18,37 +18,26 @@
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
 <link rel="stylesheet" href="snow.css?v=5">
-<link rel="stylesheet" href="winter.css?v=return1">
+<link rel="stylesheet" href="winter.css?v=welcome2">
 </head>
 <body>
 
 <!-- ============ LOGIN ============ -->
-<section id="login" class="login" hidden>
-  <div class="login-media" aria-hidden="true"></div>
-  <div class="login-shade" aria-hidden="true"></div>
-  <div class="snow" aria-hidden="true"></div>
-  <div class="login-top">
-    <span>Méribel 2027</span>
-    <span class="hide-s">Les 3 Vallées · Savoie</span>
-    <span>6 — 11 jan</span>
-  </div>
-  <div class="login-bottom">
-    <h1 class="giant" aria-label="Méribel">
-      <span class="ln"><span>Méribel</span></span>
-      <span class="ln acc"><span>Les 3 Vallées</span></span>
-    </h1>
-    <form id="login-form" class="login-form" autocomplete="on">
-      <p class="lf-title">Entrar</p>
-      <select id="login-who" class="login-select" aria-label="Quem és" required></select>
-      <div class="login-row">
-        <input id="login-pass" type="password" required autocomplete="current-password" placeholder="Palavra-passe">
-        <button class="pill" type="submit">Entrar</button>
-      </div>
-      <p class="small muted" id="login-msg">Só para o grupo.</p>
+<section id="login" class="login" hidden aria-labelledby="welcome-title">
+  <div class="welcome">
+    <svg aria-hidden="true" width="72" height="38" viewBox="0 0 72 38" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round">
+      <path d="M2 32 21 9l8 9L40 3l14 19 5-6 12 16H2Zm17 0 10-14m17 14 8-10M33 13l6 3 4-5 5 3M15 16l6 3 3-5"/>
+    </svg>
+    <h1 id="welcome-title">Méribel</h1>
+    <p class="welcome-date">6 — 11 janeiro 2027</p>
+    <form id="login-form" autocomplete="on">
+      <select id="login-who" aria-label="Quem és" required></select>
+      <input id="login-pass" aria-label="Palavra-passe" type="password" required autocomplete="current-password" placeholder="Palavra-passe">
+      <button class="pill" type="submit">Entrar</button>
+      <p id="login-msg" role="status"></p>
     </form>
   </div>
 </section>
-
 <section id="denied" class="denied" hidden>
   <h2 class="display-s">Esta conta não faz parte da viagem.</h2>
   <p class="muted" id="denied-email"></p>
