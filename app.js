@@ -29,7 +29,8 @@ const pad = n => String(n).padStart(2, "0");
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parseYmd = s => { const [y, m, d] = s.slice(0, 10).split("-").map(Number); return new Date(y, m - 1, d); };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-const TODAY = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const resortDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'});
+const TODAY=()=>parseYmd(resortDay.format(new Date()));
 const eur = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" });
 const eurC = c => eur.format(c / 100);
 const F = {
@@ -41,7 +42,10 @@ const F = {
 };
 const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 let toastT;
-function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2600); }
+function toast(msg) {
+  const err=$('#dlg[open] .form-note');
+  if(err){err.textContent=msg;err.scrollIntoView({block:'nearest'})}
+  const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2600); }
 async function run(p, okMsg) { const { error } = await p; if (error) { toast("Não foi possível guardar: " + error.message); return false; } if (okMsg) toast(okMsg); return true; }
 
 const ICON = {
@@ -56,7 +60,7 @@ const ICON = {
   mala: '<rect x="4" y="7.5" width="16" height="12.5" rx="3.5"/><path d="M9 7.5V5.5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5.5v2M9 11v5M15 11v5"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/>',
 };
-const VIEWS = [["resumo", "Hoje"], ["montanha","Mapa e GPS"], ["bus","Autocarros"], ["mais","Viagem"], ["tratar", "Tratar"], ["despesas", "Despesas"], ["viagem", "Viagem"], ["plano", "Plano"], ["mala", "Mala"], ["info", "Info"]];
+const VIEWS = [["resumo", "Hoje"], ["montanha","Mapa"], ["bus","Autocarros"], ["mais","Viagem"], ["tratar", "Tratar"], ["despesas", "Despesas"], ["viagem", "Viagem"], ["plano", "Plano"], ["mala", "Mala"], ["info", "Info"]];
 const STATUS = {
   decidir: { t: "Por decidir", s: "?" },
   falta: { t: "Por tratar", s: "•" },
@@ -155,7 +159,7 @@ async function start() {
 
 /* ================= nav ================= */
 const ski=mountain(sb,SUPABASE_URL,pname);
-const shortcuts=[["tratar","A tratar"],["viagem","Viagem e alojamento"],["plano","Plano diário"],["mala","A minha mala"],["info","Guia da estadia"]];
+const shortcuts=[["tratar","Preparativos e tarefas"],["viagem","Viagem e alojamento"],["plano","Plano diário"],["mala","A minha mala"],["info","Guia da estadia"]];
 function buildNav() {
   const mk = cls => ["resumo","bus","montanha","despesas","mais"].map(key=>VIEWS.find(([k])=>k===key)).map(([k, t]) => h("a", { href: "#" + k, "data-v": k, class: cls }, svg(ICON[k]), h("span", null, t)));
   $("#nav").replaceChildren(h("i", { class: "ind" }), ...mk());
@@ -174,8 +178,15 @@ function moveInd() {
   ind.style.width = a.offsetWidth + "px"; ind.style.height = a.offsetHeight + "px";
   ind.style.transform = `translate(${a.offsetLeft}px, ${a.offsetTop}px)`;
 }
-function route() {
-  document.querySelector('.gold-menu[open]')?.close();
+let previousView=null;
+function route(event) {
+  const entry=history.state?.tripEntry;
+  previousView=entry?entry.parent:event?.oldURL&&S.me?S.view:null;
+  if(!entry&&S.me)history.replaceState({...history.state,tripEntry:{parent:previousView}},'');
+  if(S.view==='resumo'&&previousView)pages.lastHome=scrollY;
+  if($('#dlg')?.open)$('#dlg').close();
+  document.querySelectorAll('.gold-menu[open]').forEach(d=>d.close());
+
   const v = location.hash.slice(1);
   S.view = VIEWS.some(([k]) => k === v) ? v : "resumo";
   VIEWS.forEach(([k]) => { $("#v-" + k).hidden = k !== S.view; });
@@ -184,7 +195,11 @@ function route() {
   $("#v-montanha").hidden = !["montanha","bus"].includes(S.view);
   document.body.classList.toggle("view-resumo", S.view === "resumo");
   document.querySelectorAll("#nav a, #tabbar a").forEach(a => a.classList.toggle("on", a.dataset.v === (shortcuts.some(([k])=>k===S.view)?"mais":S.view)));
-  render(); moveInd(); window.scrollTo({ top: 0 }); heroState();
+  render(); moveInd();
+  const backHome=S.view==='resumo'&&event?.oldURL&&pages.returnHome;
+  window.scrollTo({top:backHome?pages.lastHome||0:0,behavior:'instant'});pages.returnHome=false;
+  heroState();
+  document.querySelectorAll('#tabbar a,#nav a').forEach(a=>a.classList.contains('on')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
 }
 window.addEventListener("hashchange", route);
 window.addEventListener("resize", moveInd);
@@ -197,20 +212,35 @@ function render() {
   stopGuide?.();
   if(["montanha","bus"].includes(S.view)){
    ski.show(S.view,S.me.id,S.settings.guest_guide);
-   if(winter&&S.view==='bus')pageCover('bus',$('#v-montanha'));
+   if(winter&&S.view==='bus'){
+     const root=$('#v-montanha');pageCover('bus',root);
+     const live=root.querySelector('.bus-live'),links=root.querySelector('.snow-links');
+     if(live&&links&&!root.querySelector('.live-trigger')){
+       links.lastElementChild.textContent='Mapa externo';
+       const trigger=h('button',{class:'live-trigger',onclick:()=>{live.open=true;live.scrollIntoView({block:'start'})}},svg(ICON.bus),'Ver autocarros no mapa',h('span',null,'↓'));
+       links.before(trigger);
+       const choice=root.querySelector('.snow-choice'),depart=root.querySelector('.departure');
+       const line=h('div',{class:'stop-line'});
+       const showLine=()=>line.replaceChildren(h('small',null,'Méribus  ·  Linha C'),h('strong',null,...[...choice.querySelectorAll('select')].map(e=>e.selectedOptions[0]?.textContent||'—').flatMap((t,i)=>i?[' → ',t]:[t])));
+       const custom=h('details',{class:'other-stops'},h('summary',null,'Alterar paragens'));
+       choice.before(line);depart.after(custom);custom.append(choice);
+       root.querySelector('.winter-tabs').addEventListener('click',()=>{custom.open=false;showLine()});
+       choice.addEventListener('change',showLine);showLine();
+     }
+   }
    return;
   }
   ski.leave();
   if(S.view==="mais"){
     const pending=S.items.filter(i=>!['tratado','nao'].includes(statusOf(i,S.me.id))).length;
-    const bag=S.packing.filter(i=>i.owner?i.owner===S.me.id:!i.kids_only||S.me.adult);
+    const bag=S.packing.filter(i=>i.owner?i.owner===S.me.id:!i.kids_only||!S.me.adult);
     const packed=bag.filter(i=>S.packDone.some(d=>d.person_id===S.me.id&&d.item_id===i.id)).length;
     const preview={plano:'6 a 11 de janeiro',viagem:stay().name||'Alojamento e transportes',info:'Casa, forfait e estância',
       tratar:pending?pending+' por tratar':'Tudo tratado',mala:packed+' de '+bag.length+' artigos'};
     const section=(name,links)=>h('section',{class:'travel-set'},h('h3',null,name),h('div',{class:'snow-menu'},links.map(([key,title])=>
      h('a',{href:'#'+key},svg(ICON[key]),h('span',null,title,h('small',{class:'travel-preview'},preview[key])),h('span',null,'›')))));
     $('#v-mais').replaceChildren(h('a',{href:'#resumo',class:'winter-back'},'‹  Início'),h('div',{class:'snow-title'},h('div',null,h('small',null,'6 — 11 janeiro 2027'),h('h2',null,'A viagem'))),
-     section('Em Méribel',[shortcuts[2],shortcuts[1],shortcuts[4]]),section('Antes de partir',[shortcuts[0],shortcuts[3]]));
+     section('Em Méribel',[shortcuts[2],shortcuts[1],shortcuts[4]]),section('Organização',[shortcuts[0],shortcuts[3]]));
     if(winter)pageCover('mais',$('#v-mais'));
     return;
   }
@@ -229,21 +259,21 @@ function pageCover(key,v){
   bus:['Autocarros','Méribus · Linha C'],
   mais:['A viagem','6 — 11 janeiro   /   '+S.people.length+' pessoas'],
   viagem:['Estadia',stayName+' · Morel'],
-  tratar:['A tratar','Antes de partir'],
+  tratar:['Preparativos','Tarefas e organização'],
   despesas:['Despesas','Contas do grupo'],
   plano:['Plano diário','6 — 11 janeiro de 2027'],
-  mala:['Bagagem','Preparar a viagem'],
+  mala:['A minha mala','Preparar a viagem'],
   info:['Guia local','Méribel · Les 3 Vallées']
  }[key];
- const parent=shortcuts.some(([id])=>id===key)?'mais':'resumo';
- const back=h('a',{href:'#'+parent,'aria-label':parent==='mais'?'Voltar à viagem':'Início'},svg('<path d="M20 12H4m7-7-7 7 7 7"/>'));
+ const parent=previousView||(shortcuts.some(([id])=>id===key)?'mais':'resumo');
+ const back=h('a',{href:'#'+parent,'aria-label':'Voltar a '+VIEWS.find(([id])=>id===parent)[1],onclick:e=>{if(previousView&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey){e.preventDefault();pages.returnHome=parent==='resumo';history.back()}}},svg('<path d="M20 12H4m7-7-7 7 7 7"/>'));
  const menu=h('dialog',{class:'gold-menu','aria-label':'Conta'});
  const close=()=>menu.close();
  menu.append(h('div',{class:'menu-heading'},S.me.name,h('button',{'aria-label':'Fechar',onclick:close},svg('<path d="M6 6l12 12M6 18 18 6"/>'))),
   h('a',{href:'#mais',onclick:close},'A viagem'),h('button',{onclick:()=>{close();$('#logout').click()}},'Sair da conta'));
  menu.addEventListener('click',e=>{if(e.target===menu)close()});
  const account=h('button',{class:'journey-user','aria-label':'Conta de '+S.me.name,onclick:()=>menu.showModal()},S.me.name.slice(0,1).toUpperCase());
- const banner=h('header',{class:'journey-head'},h('div',null,back,h('a',{href:'#resumo',class:'trip-brand'},'Méribel'),account),
+ const banner=h('header',{class:'journey-head'+(['mais','viagem'].includes(key)?'':' compact')},h('div',null,back,h('a',{href:'#resumo',class:'trip-brand'},'Méribel'),account),
   h('small',null,copy[1]),h('h2',null,copy[0]),menu);
  target.append(banner);
  if(key==='mais')v.querySelector(':scope>.winter-back')?.classList.add('desktop-back');
@@ -284,10 +314,15 @@ function organize(view){
  const band=(label,title,sub)=>h('div',{class:'trip-band'},h('small',null,label),h('strong',null,title),h('span',null,sub));
  if(view==='despesas'){
   const {bal,paid}=balances(S.expenses,S.transfers,S.people,S.families),n=bal[S.me.family_id]||0;
-  find('.view-head').after(band('Total do grupo',eurC(Object.values(paid).reduce((a,b)=>a+b,0)),n?'A tua família tem '+eurC(Math.abs(n))+(n>0?' a receber':' a pagar'):'A tua família tem as contas em dia'));
+  const summary=band(n>0?'A receber · família':n<0?'A pagar · família':'Contas em dia',eurC(Math.abs(n)),'Total do grupo   '+eurC(Object.values(paid).reduce((a,b)=>a+b,0)));
+  const action=h('button',{class:'new-money',onclick:()=>editExpense()},'＋ Despesa');
+  summary.append(action);find('.view-head').after(summary);
 
   const grid=find('.grid-2'),quick=find('.quick');
-  switcher(['Movimentos','Saldos e acertos'],[[quick,grid.lastElementChild],[grid.firstElementChild]],quick);
+  const fast=h('details',{class:'rapid',open:!!S.quick.length},h('summary',null,'Entrada rápida · «45 jantar»'),quick);
+  const add=h('div',{class:'expense-entry'},fast);
+  grid.before(add);
+  switcher(['Movimentos','Saldos e acertos'],[[add,grid.lastElementChild],[grid.firstElementChild]],add);
  }else if(view==='plano'){
   const days=all('.day');
   switcher(days.map(el=>el.querySelector('.dn').textContent),days.map(el=>[el]),find('.days'),Math.max(0,days.findIndex(el=>el.classList.contains('today'))));
@@ -319,7 +354,8 @@ function organize(view){
    const pid=S.people.find(p=>String(p.id)===personPicker.value)?.id;
    if(pid==null)return;
    const left=S.items.filter(i=>!['tratado','nao'].includes(statusOf(i,pid))).length;
-   individual.replaceChildren(h('h3',null,left?left+' por tratar':'Tudo tratado'),...S.items.map(item=>{
+   individual.replaceChildren(h('h3',null,left?left+' por tratar':'Tudo tratado',
+    h('progress',{value:S.items.length-left,max:Math.max(1,S.items.length),'aria-label':'Preparativos concluídos'})),...S.items.map(item=>{
     const current=statusOf(item,pid);
     const status=h('select',{'aria-label':item.title,onchange:e=>setStatus(item,pid,e.target.value)},Object.entries(STATUS).map(([k,s])=>h('option',{value:k},s.t)));
     status.value=current;
@@ -353,8 +389,10 @@ function organize(view){
   const who=h('select',{'aria-label':'Mala de',onchange:e=>{S.malaFor=S.people[e.target.selectedIndex].id;render()}},S.people.map(p=>h('option',{value:p.id},p.name)));
   who.value=String(S.malaFor);
   find('.chips').replaceWith(h('label',{class:'case-owner'},'Mala de',who));
+  const plus=h('button',{class:'add-pack',onclick:()=>{const el=find('.add-row input');el.scrollIntoView({block:'center'});el.focus()}},'＋ Artigo');
   const pending=h('button',{class:'pack-filter',type:'button'},'Só o que falta');
-  find('.bar').after(pending);
+  const doneMsg=h('p',{class:'packed',hidden:true},'Tudo na mala.');
+  find('.bar').after(h('div',{class:'pack-tools'},pending,plus),doneMsg);
   pending.onclick=()=>{
    pages.missing=!pages.missing;filterPack();
   };
@@ -364,7 +402,9 @@ function organize(view){
    for(const d of all('.winter-fold')){
     for(const row of d.querySelectorAll('.todo'))row.hidden=!!pages.missing&&!!row.querySelector('.tick.on');
     d.hidden=!!pages.missing&&!d.querySelector('.todo:not([hidden])');
+    if(pages.missing&&!d.hidden)d.open=true;
    }
+   doneMsg.hidden=!pages.missing||!!find('.winter-fold:not([hidden])');
   }
   const items=all('.pack-group');
   for(const group of items){
@@ -401,12 +441,12 @@ function openForm(title, fields, onSave, opts = {}) {
   const get = () => Object.fromEntries(Object.entries(inputs).map(([k, el]) => [k, typeof el.value === "function" ? el.value() : el.type === "checkbox" ? el.checked : el.value.trim()]));
   let armed = false;
   body.replaceChildren(
-    h("h3", null, title), ...rows,
+    h("h3", null, title), ...rows,h("p",{class:"form-note",role:"status"}),
     h("div", { class: "dlg-actions" },
       opts.onDelete ? h("button", { type: "button", class: "link danger", onclick: async e => { if (!armed) { armed = true; e.currentTarget.textContent = "Carrega outra vez para apagar"; return; } if (await opts.onDelete()) dlg.close(); } }, "Apagar") : h("span"),
       h("span", { class: "grow" }),
       h("button", { type: "button", class: "pill ghost sm", onclick: () => dlg.close() }, "Cancelar"),
-      h("button", { type: "button", class: "pill sm", onclick: async () => { if (await onSave(get())) dlg.close(); } }, opts.saveText || "Guardar")));
+      h("button", { type: "button", class: "pill sm", onclick: async e => { const b=e.currentTarget;b.disabled=true;try{if(await onSave(get()))dlg.close()}finally{b.disabled=false} } }, opts.saveText || "Guardar")));
   dlg.showModal();
   const first = body.querySelector("input:not([type=checkbox]),textarea"); if (first && !opts.noFocus) first.focus();
 }
@@ -434,7 +474,7 @@ function splitLabel(e) {
 
 /* quick entry bar, shared by Resumo and Despesas */
 function quickBar() {
-  const inp = h("input", { id: "quick-in", type: "text", enterkeyhint: "go", autocomplete: "off", placeholder: "Ex. 45 jantar" });
+  const inp = h("input", { type: "text", enterkeyhint: "go", autocomplete: "off", placeholder: "Ex. 45 jantar" });
   const prev = h("div", { class: "qprev-wrap" });
   const form = h("form", { class: "quick-row", autocomplete: "off", onsubmit: e => { e.preventDefault(); S.quick = parseQuick(inp.value, S.people, S.me.id); if (!S.quick.length) toast("Começa por um valor, ex.: 40 supermercado"); drawQuick(prev, inp); } },
     inp, h("button", { class: "pill sm", type: "submit" }, "Rever"));
@@ -499,7 +539,7 @@ function goldenCover(){
   const sun=svg('<path d="M1 51h98M22 58h56M31 51a19 19 0 0 1 38 0"/>'+
     Array.from({length:17},(_,i)=>'<path transform="rotate('+(i*10-80)+' 50 51)" d="M50 27V'+(i%2?12:3)+'"/>').join(''),'gold-sun');
   sun.setAttribute('viewBox','0 0 100 60');
-  const menu=h('dialog',{class:'gold-menu','aria-label':'Menu da viagem'});
+  const menu=h('dialog',{class:'gold-menu launch','aria-label':'Menu da viagem'});
   const close=()=>menu.close();
   menu.addEventListener('click',e=>{
     if(e.target!==menu)return;
@@ -508,17 +548,18 @@ function goldenCover(){
   });
   menu.append(h('div',{class:'menu-heading'},'Menu',
     h('button',{type:'button','aria-label':'Fechar menu',onclick:close},svg('<path d="M6 6l12 12M6 18 18 6"/>'))),
-    ...[['montanha','Mapa e grupo'],['bus','Autocarros'],['despesas','Despesas'],['mais','Viagem']].map(([key,label])=>
-    h('a',{href:'#'+key,onclick:()=>{close();if(key==='montanha')ski.requestGroup()}},label)),
-    h('button',{type:'button',onclick:close},'Fechar'));
+    ...[['montanha','Mapa e grupo'],['bus','Autocarros'],['plano','Plano diário'],['viagem','Alojamento e transfer'],['info','Guia da estadia'],['tratar','Preparativos e tarefas'],['mala','A minha mala'],['despesas','Despesas'],['mais','Toda a viagem']].map(([key,label])=>
+    h('a',{href:'#'+key,onclick:()=>{close();if(key==='montanha')ski.requestGroup();if(key==='plano')delete pages.plano;if(key==='viagem')pages.viagem=0}},svg(ICON[key]),label,h('span',null,'›'))));
+  const before=ymd(TODAY())<trip().start;
+  const after=ymd(TODAY())>trip().end;
   return h('section',{class:'gold-cover','aria-label':'Méribel, Les 3 Vallées'},
     h('div',{class:'gold-head'},h('small',null,'Les 3 Vallées'),
       h('button',{type:'button','aria-label':'Abrir menu',onclick:()=>menu.showModal()},svg('<path d="M1 9h22M7 15h16"/>'))),
     h('div',{class:'gold-title'},sun,h('h1',null,'Méribel'),h('small',null,'6 — 11 janeiro 2027')),
     h('div',{class:'gold-actions'},
-      h('a',{href:'#bus',class:'gold-bus'},svg(ICON.bus),'Chaudanne',svg('<path d="M2 12h20m-7-7 7 7-7 7"/>','gold-arrow'),'Altitude 1600',h('b',{id:'cover-departure'},'Horários')),
+      h('a',{href:'#bus',class:'gold-bus','aria-label':'Autocarros de regresso, ver horários'},svg(ICON.bus),'Chaudanne',svg('<path d="M2 12h20m-7-7 7 7-7 7"/>','gold-arrow'),'Altitude 1600',h('b',{id:'cover-departure'},'Horários')),
       h('a',{href:'#montanha',class:'gold-map',onclick:()=>ski.requestGroup()},svg('<path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/>'),'Mapa e grupo'),
-      h('button',{type:'button','aria-label':'Ver pistas do dia',class:'gold-down',onclick:()=>$('.snow-front').scrollIntoView({block:'start'})},svg('<path d="m5 9 7 7 7-7"/>'))),
+      h('button',{type:'button',class:'gold-down',onclick:()=>window.scrollTo({top:$('.snow-front').getBoundingClientRect().top+scrollY-4,behavior:'instant'})},before?'Preparar a viagem':after?'Resumo da viagem':'Ver o dia de hoje',svg('<path d="m5 9 7 7 7-7"/>'))),
     menu);
 }
 function renderResumo() {
@@ -537,6 +578,7 @@ function renderResumo() {
     h("a",{class:"snow-bus",href:"#bus"},h("b",null,"C"),h("div",null,h("p",null,"Chaudanne → Altitude 1600"),h("strong",{id:"next-bus"},busText(homebound)),h("p",null,"Horário previsto · Ver autocarros ›")),h("span",null,"›")),
     h("section",{class:"gd"},"A consultar pistas e meteorologia…"),
     h("div",{class:"snow-links"},h("a",{href:"#plano"},"Plano diário"),h("a",{href:"#viagem"},"Alojamento"),h("a",{href:"#info"},"Guia"),h("a",{href:"#mala"},"Mala")));
+  if(!winter){
   const kpis = h("div", { class: "kpis" },
     kpi("Gasto pelo grupo", eurC(total), `${eurC(Math.round(total / S.people.length))} por pessoa`, "#despesas"),
     kpi(S.me.family_id === S.me.id && famMembers(S.me.family_id).length > 1 ? "Saldo da tua família" : "O teu saldo", (myBal > 0 ? "+" : "") + eurC(myBal), myBal > 0 ? "o grupo deve-te" : myBal < 0 ? "deves ao grupo" : "tudo certo", "#despesas", myBal > 0 ? "good" : myBal < 0 ? "bad" : ""),
@@ -563,11 +605,31 @@ function renderResumo() {
     recent.length ? h("div", { class: "list" }, recent.map(expRow)) : empty("Ainda não há despesas."));
 
   v.replaceChildren(cover,h("div", { class: "sec-title" }, h("h2", null, "Ponto de situação"), h("span", { class: "lbl" }, cap(F.day.format(TODAY())))), quickBar(), kpis, h("div", { class: "grid-2" }, mineBlock, h("div", { class: "stack" }, todoBlock, expBlock)));
-  if(winter){
+  }else{
+    v.replaceChildren(cover);
     const hero=cover.querySelector('.snow-panorama'),bus=cover.querySelector('.snow-bus');
     const title=cover.querySelector('.snow-title');
     hero.remove();
     v.prepend(goldenCover());
+    const before=days>0,after=ymd(TODAY())>t.end;
+    const date=before?t.start:after?t.end:ymd(TODAY());
+    const order=Object.keys(SLOTS),plans=S.plan.filter(x=>x.date===date).sort((a,b)=>order.indexOf(a.slot)-order.indexOf(b.slot));
+    const pack=S.packing.filter(i=>i.owner?i.owner===S.me.id:!i.kids_only||!S.me.adult);
+    const packed=new Set(S.packDone.filter(d=>d.person_id===S.me.id).map(d=>d.item_id));
+    const left=pack.filter(x=>!packed.has(x.id)).length;
+    const pendingMe=S.items.filter(i=>!['tratado','nao'].includes(statusOf(i,S.me.id)));
+    const taskCount=S.todos.filter(x=>!x.done).length;
+    const jump=(key,label,value,fn)=>h('a',{href:'#'+key,onclick:fn},svg(key==='viagem'&&label!=='Deslocações'?'<path d="M3 11l9-8 9 8v10H3zM9 21v-7h6v7"/>':ICON[key]),h('span',null,label,h('small',null,value)),h('b',null,'›'));
+    const planLink=jump('plano',before?'Dia da chegada':'Plano de hoje',plans.map(x=>x.title).join(' · ')||'Ver plano e adicionar atividades',()=>{delete pages.plano});
+    const moneyLink=jump('despesas','Saldo da família',myBal?eurC(Math.abs(myBal))+(myBal>0?' a receber':' a pagar'):'Contas em dia',()=>{pages.despesas=1});
+    const prepLink=jump('tratar','Os meus preparativos',pendingMe.length?pendingMe.length+' por tratar':'Tudo tratado',()=>{pages.who=S.me.id;pages.tratar=0});
+    const packLink=jump('mala','A minha mala',!pack.length?'Adicionar artigos':left?left+' em falta':'Mala pronta',()=>{S.malaFor=S.me.id;pages.missing=!!left});
+    const travelLink=jump('viagem','Deslocações','Ver voos e transfer',()=>{pages.viagem=1});
+    const taskLink=jump('tratar','Tarefas do grupo',taskCount?taskCount+' em aberto':'Tudo feito',()=>{pages.tratar=1});
+    const daily=h('section',{class:'brief'},h('small',null,before?'6 — 11 janeiro':after?'Méribel':cap(F.day.format(TODAY()))),
+      h('h2',null,before?(days===1?'Partimos amanhã':'Faltam '+days+' dias'):after?'Fim da viagem':'Hoje em Méribel'),
+      ...(before?[prepLink,packLink,travelLink,planLink]:after?[travelLink]:[planLink,jump('montanha','Planear percurso','Amigos, pistas e restaurantes',()=>ski.requestRoute())]));
+    cover.prepend(daily);
     title.remove();
     bus.replaceChildren(
      h('div',{class:'return-route'},h('small',null,svg(ICON.bus),'Regresso a casa'),h('p',null,'Chaudanne → Altitude 1600'),h('span',{id:'bus-sign'})),
@@ -575,19 +637,16 @@ function renderResumo() {
     );
     nextBus();
     const quick=cover.querySelector('.snow-links');
-    const org=h("details",{class:"winter-org"},h("summary",null,"Contas e tarefas"),...Array.from(v.children).filter(el=>el!==cover && !el.classList.contains('gold-cover')));
+
     const account=h('button',{class:'edition-logout',type:'button',onclick:()=>$('#logout').click()},pname(S.me.id)+' · Sair');
-    const shortcuts=h('section',{class:'trip-block'},h('h3',null,'Durante a estadia'),quick);
-    quick.className='trip-grid';
-    for(const a of quick.children){
-      const key=a.hash.slice(1);
-      a.prepend(svg(key==='viagem'?'<path d="M3 11l9-8 9 8v10H3zM9 21v-7h6v7"/>':ICON[key]));
-    }
-    const group=h('section',{class:'trip-block group-block'},h('h3',null,'O grupo'),
-      h('div',{class:'trip-grid'},h('a',{href:'#despesas'},svg(ICON.despesas),'Despesas'),h('a',{href:'#tratar'},svg(ICON.tratar),'A tratar')),org);
-    org.querySelector('summary').textContent='Resumo de contas e tarefas';
-    const route=h('a',{href:'#montanha',class:'home-route',onclick:()=>ski.requestRoute()},svg(ICON.montanha),'Planear percurso',h('span',null,'›'));
-    shortcuts.append(route);cover.append(shortcuts,group);
+    const essentials=h('section',{class:'brief secondary'},h('h3',null,'A estadia'),
+      jump('viagem',st.name||'Alojamento','Morada e informações da casa',()=>{pages.viagem=0}),
+      jump('info','Guia local','Forfait, estância e contactos'),
+      ...(!before&&!after?[travelLink,packLink]:[]));
+    const group=h('section',{class:'brief secondary'},h('h3',null,'O grupo'),moneyLink,taskLink,
+      h('button',{type:'button',class:'add-money',onclick:()=>editExpense()},'Adicionar despesa'));
+    quick.remove();cover.append(essentials);if(!after)cover.append(group);else daily.append(moneyLink,taskLink,group.lastElementChild);
+    if(before||after)cover.append(bus,cover.querySelector('.gd'));
     v.append(account);
   }
   stopGuide=homeGuide(cover.querySelector(".gd"));
@@ -638,9 +697,10 @@ function renderTratar() {
 async function setStatus(it, pid, status) {
   const row = { item_id: it.id, person_id: pid, status, updated_by: S.me.id, updated_at: new Date().toISOString() };
   const i = S.status.findIndex(s => s.item_id === it.id && s.person_id === pid);
+  const old=S.status[i];
   if (i >= 0) S.status[i] = row; else S.status.push(row);
   render();
-  await run(sb.from("trip_item_status").upsert(row));
+  if(!await run(sb.from("trip_item_status").upsert(row))){const index=S.status.indexOf(row);if(index>=0){if(old)S.status[index]=old;else S.status.splice(index,1);render()}}
 }
 async function allDone(it) {
   const rows = S.people.filter(p => statusOf(it, p.id) === "falta").map(p => ({ item_id: it.id, person_id: p.id, status: "tratado", updated_by: S.me.id, updated_at: new Date().toISOString() }));
@@ -661,7 +721,7 @@ function editItem(it) {
 }
 function todoRow(x) {
   return h("div", { class: "row todo" + (x.done ? " done" : "") },
-    h("button", { type: "button", class: "tick" + (x.done ? " on" : ""), "aria-label": x.done ? "Reabrir" : "Feito", onclick: async () => { x.done = !x.done; render(); await run(sb.from("trip_todos").update({ done: x.done, done_at: x.done ? new Date().toISOString() : null }).eq("id", x.id)); } }, svg('<path d="m6 12.5 4 4 8-9"/>')),
+    h("button", { type: "button", class: "tick" + (x.done ? " on" : ""), "aria-label": x.done ? "Reabrir" : "Feito", onclick: async () => { const old=x.done;x.done=!old;render();if(!await run(sb.from("trip_todos").update({ done: x.done, done_at: x.done ? new Date().toISOString() : null }).eq("id", x.id))){x.done=old;render()} } }, svg('<path d="m6 12.5 4 4 8-9"/>')),
     h("button", { type: "button", class: "t plain", onclick: () => editTodo(x) }, x.title),
     h("span", { class: "muted small" }, [x.owner ? pname(x.owner) : null, x.due ? F.short.format(parseYmd(x.due)) : null].filter(Boolean).join(" · ")));
 }
@@ -681,7 +741,8 @@ function renderDespesas() {
   const v = $("#v-despesas");
   const { bal, paid, cost } = balances(S.expenses, S.transfers, S.people, S.families);
   const total = Object.values(paid).reduce((a, b) => a + b, 0);
-  const plan = settle(bal);
+  const mineFirst=p=>p.from===S.me.family_id||p.to===S.me.family_id;
+  const plan=settle(bal).sort((a,b)=>Number(mineFirst(b))-Number(mineFirst(a)));
 
   const balBlock = h("div", { class: "block" },
     h("div", { class: "block-head" }, h("h3", null, "Saldos por família"), h("span", { class: "muted small num" }, `Total ${eurC(total)}`)),
@@ -695,7 +756,7 @@ function renderDespesas() {
 
   const settleBlock = h("div", { class: "block dark" },
     h("div", { class: "block-head" }, h("h3", null, "Para acertar"), h("span", { class: "small dim" }, plan.length ? `${plan.length} ${plan.length === 1 ? "transferência" : "transferências"}` : "")),
-    plan.length ? h("div", { class: "list" }, plan.map(p => h("div", { class: "row" },
+    plan.length ? h("div", { class: "list" }, plan.map(p => h("div", { class: mineFirst(p)?"row personal-payment":"row" },
       h("span", { class: "t inline" }, h("b", null, family(p.from).name.split(" ")[0]), " paga a ", h("b", null, family(p.to).name.split(" ")[0])),
       h("b", { class: "num" }, eurC(p.cents)),
       h("button", { class: "pill sm light", type: "button", onclick: () => markPaid(p) }, "Já pagou")))) : h("p", { class: "dim" }, S.expenses.length ? "Está tudo acertado." : "Quando houver despesas, aparece aqui quem paga a quem, com o mínimo de transferências."));
@@ -718,20 +779,23 @@ function renderDespesas() {
 
   // list
   const filters = ["todas", "minhas", ...CATS.filter(c => S.expenses.some(e => e.cat === c))];
+  if(!filters.includes(S.expFilter))S.expFilter="todas";
   const list = S.expenses.filter(e => S.expFilter === "todas" ? true : S.expFilter === "minhas" ? person(e.paid_by)?.family_id === S.me.family_id || e.split.some(id => person(id)?.family_id === S.me.family_id) : e.cat === S.expFilter);
   const byDate = {};
   list.forEach(e => (byDate[e.date] ||= []).push(e));
+  const filter=h('select',{class:'expense-filter','aria-label':'Filtrar movimentos',onchange:e=>{S.expFilter=e.target.value;render()}},
+    filters.map(f=>h('option',{value:f},f==='todas'?'Todos':f==='minhas'?'Da minha família':f)));
+  filter.value=S.expFilter;
   const listBlock = h("div", { class: "block" },
-    h("div", { class: "block-head" }, h("h3", null, "Despesas"), h("span", { class: "muted small" }, `${S.expenses.length}`)),
-    h("div", { class: "chips scroll" }, filters.map(f => h("button", { type: "button", class: "chip" + (S.expFilter === f ? " on" : ""), onclick: () => { S.expFilter = f; render(); } }, f === "todas" ? "Todas" : f === "minhas" ? "Da minha família" : f))),
-    list.length ? Object.entries(byDate).map(([d, es]) => h("div", { class: "day-group" }, h("p", { class: "day-h" }, cap(F.day.format(parseYmd(d)))), h("div", { class: "list" }, es.map(expRow)))) : empty("Ainda não há despesas. Usa a barra lá em cima."),
+    h("div", { class: "block-head" }, h("h3", null, "Movimentos"),filter),
+    list.length ? Object.entries(byDate).map(([d, es]) => h("div", { class: "day-group" }, h("p", { class: "day-h" }, cap(F.day.format(parseYmd(d)))), h("div", { class: "list" }, es.map(expRow)))) : empty(S.expenses.length?"Sem movimentos neste filtro.":"Toca em + Despesa para registar a primeira."),
     S.transfers.length ? h("details", { class: "done-list" }, h("summary", null, `${S.transfers.length} ${S.transfers.length === 1 ? "acerto registado" : "acertos registados"}`),
       h("div", { class: "list" }, S.transfers.map(t => h("div", { class: "row" }, h("span", { class: "t" }, `${family(t.from_family).name.split(" ")[0]} → ${family(t.to_family).name.split(" ")[0]}`, h("span", { class: "muted small" }, " · " + F.short.format(parseYmd(t.date)))),
         h("b", { class: "num" }, eur.format(t.amount)),
         h("button", { class: "link small danger", type: "button", onclick: async () => { if (await run(sb.from("trip_transfers").delete().eq("id", t.id), "Acerto apagado")) { await load("transfers"); render(); } } }, "Anular"))))) : null);
 
   v.replaceChildren(head("Despesas", ""), quickBar(),
-    h("div", { class: "grid-2" }, h("div", { class: "stack" }, balBlock, settleBlock, catBlock, weights), listBlock));
+    h("div", { class: "grid-2" }, h("div", { class: "stack" }, settleBlock, balBlock, catBlock, weights), listBlock));
 }
 function expRow(e) {
   return h("button", { type: "button", class: "row exp", onclick: () => editExpense(e) },
@@ -740,7 +804,9 @@ function expRow(e) {
     h("b", { class: "num" }, eur.format(e.amount)));
 }
 function editExpense(e) {
-  openForm("Despesa", [
+  const creating=!e;
+  if(creating)e={amount:'',descr:'',cat:'Outros',paid_by:S.me.id,date:ymd(TODAY()),split:S.people.map(p=>p.id)};
+  openForm(creating?'Nova despesa':'Editar despesa', [
     { k: "amount", label: "Valor (€)", type: "text", inputmode: "decimal", value: String(e.amount).replace(".", ",") },
     { k: "descr", label: "O quê", value: e.descr },
     { k: "cat", label: "Categoria", type: "select", options: CATS.map(c => [c, c]), value: e.cat },
@@ -749,14 +815,18 @@ function editExpense(e) {
     { k: "familias", label: "Dividir em partes iguais por família", type: "check", value: e.mode === "familias" },
     { k: "split", label: "Quem divide", type: "people", value: e.split },
   ], async d => {
-    const amount = Math.round(parseFloat(String(d.amount).replace(/\s/g, "").replace(",", ".")) * 100) / 100;
-    if (!(amount > 0)) return toast("Valor inválido"), false;
+    const raw=d.amount.trim();
+    const amount=/^\d+(?:[.,]\d{1,2})?$/.test(raw)?Number(raw.replace(',','.')):0;
+    if (!(amount > 0)) return toast("Indica um valor positivo, por exemplo 12,50."), false;
     if (!d.split.length) return toast("Escolhe quem divide"), false;
-    const ok = await run(sb.from("trip_expenses").update({ amount, descr: d.descr || e.descr, cat: d.cat, paid_by: d.paid_by, date: d.date || e.date, mode: d.familias ? "familias" : "pessoas", split: d.split }).eq("id", e.id), "Guardado");
+    const row={amount,descr:d.descr||e.descr||d.cat,cat:d.cat,paid_by:d.paid_by,date:d.date||e.date,mode:d.familias?'familias':'pessoas',split:d.split};
+    const table=sb.from("trip_expenses");
+    const ok=await run(creating?table.insert({...row,created_by:S.me.id}):table.update(row).eq("id",e.id),creating?'Despesa registada':'Guardado');
     if (ok) { await load("expenses"); render(); } return ok;
-  }, { noFocus: true, onDelete: async () => { const ok = await run(sb.from("trip_expenses").delete().eq("id", e.id), "Despesa apagada"); if (ok) { await load("expenses"); render(); } return ok; } });
+  }, creating?{saveText:"Registar"}:{ noFocus: true, onDelete: async () => { const ok = await run(sb.from("trip_expenses").delete().eq("id", e.id), "Despesa apagada"); if (ok) { await load("expenses"); render(); } return ok; } });
 }
 async function markPaid(p) {
+  if(!confirm('Confirmas que '+family(p.from).name+' já pagou '+eurC(p.cents)+' a '+family(p.to).name+'?'))return;
   if (await run(sb.from("trip_transfers").insert({ from_family: p.from, to_family: p.to, amount: p.cents / 100, created_by: S.me.id }), "Acerto registado")) { await load("transfers"); render(); }
 }
 
@@ -764,13 +834,13 @@ async function markPaid(p) {
 function renderViagem() {
   const v = $("#v-viagem"), st = stay();
   const pin = S.settings.guest_guide?.[0]?.links?.[0]?.[1];
-  const maps = typeof pin === "string" && pin.startsWith("https://maps.app.goo.gl/") ? pin : st.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(st.address)}` : null;
+  const maps = typeof pin === "string" && (pin.startsWith("https://maps.app.goo.gl/")||pin.startsWith("https://www.google.com/maps/")) ? pin : st.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(st.address)}` : null;
   const stayBlock = h("div", { class: "block stay" },
     h("div", { class: "block-head" }, h("h3", null, "Alojamento"), h("button", { class: "link small", type: "button", onclick: editStay }, st.name ? "Editar" : "Adicionar")),
     st.name ? h("div", { class: "stay-in" },
       h("p", { class: "display-xs" }, st.name),
       h("dl", { class: "facts" },
-        st.address ? [h("dt", null, "Morada"), h("dd", null, st.address, " ", h("a", { class: "link small", href: maps, target: "_blank", rel: "noopener" }, "Mapa"))] : null,
+        st.address ? [h("dt", null, "Morada"), h("dd", null, st.address, " ", h("a", { class: "stay-map", href: maps, target: "_blank", rel: "noopener" }, "Como chegar ↗"))] : null,
         st.checkin ? [h("dt", null, "Check-in"), h("dd", null, st.checkin)] : null,
         st.checkout ? [h("dt", null, "Check-out"), h("dd", null, st.checkout)] : null,
         st.price ? [h("dt", null, "Preço"), h("dd", { class: "num" }, st.price)] : null,
@@ -891,7 +961,7 @@ function renderMala() {
       h("i", { class: "bar big" }, h("i", { style: `width:${items.length ? n / items.length * 100 : 0}%` })),
       groups.map(([c, xs]) => h("div", { class: "pack-group" }, h("p", { class: "day-h" }, c), h("div", { class: "list" }, xs.map(i => h("div", { class: "row todo" + (done.has(i.id) ? " done" : "") },
         h("button", { type: "button", class: "tick" + (done.has(i.id) ? " on" : ""), "aria-label": i.title, onclick: () => togglePack(i, who) }, svg('<path d="m6 12.5 4 4 8-9"/>')),
-        h("span", { class: "t" }, i.title),
+        h("button", {type:"button",class:"t",onclick:()=>togglePack(i,who),"aria-pressed":String(done.has(i.id))}, i.title),
         i.owner ? h("span", { class: "tag" }, "só " + (i.owner === S.me.id ? "teu" : pname(i.owner))) : null,
         h("button", { type: "button", class: "x", "aria-label": i.owner ? "Tirar" : "Tirar da lista de todos", title: i.owner ? "Tirar" : "Tirar da lista de todos", onclick: e => removePack(i, e) }, "×")))))),
       h("form", { class: "add-row", onsubmit: async e => {
@@ -904,7 +974,8 @@ async function togglePack(i, who) {
   const has = S.packDone.some(d => d.item_id === i.id && d.person_id === who.id);
   if (has) S.packDone = S.packDone.filter(d => !(d.item_id === i.id && d.person_id === who.id)); else S.packDone.push({ item_id: i.id, person_id: who.id });
   render();
-  await run(has ? sb.from("trip_packing_done").delete().eq("item_id", i.id).eq("person_id", who.id) : sb.from("trip_packing_done").insert({ item_id: i.id, person_id: who.id }));
+  const saved=await run(has ? sb.from("trip_packing_done").delete().eq("item_id", i.id).eq("person_id", who.id) : sb.from("trip_packing_done").insert({ item_id: i.id, person_id: who.id }));
+  if(!saved){if(has)S.packDone.push({item_id:i.id,person_id:who.id});else S.packDone=S.packDone.filter(d=>d.item_id!==i.id||d.person_id!==who.id);render()}
 }
 async function removePack(i, e) {
   const b = e.currentTarget;
