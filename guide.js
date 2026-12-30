@@ -278,10 +278,10 @@ export function geometry(features,r){
  return paths.map(path=>r.key==='Chamois'?path.filter(x=>x[1]<=6.5885):r.name==='Chamois 1'?path.filter(x=>x[1]>=6.5885):path)
  .filter(path=>path.length>1&&row.sections.some(x=>path.some(pt=>distance(pt,x[4])<220||distance(pt,x[5])<220)));
 }
-export function mapGuide(el,map,features,manual){
+export function mapGuide(el,map,features,manual,planView){
  let focus=selected,mode='Seleção',p,highlight=focus,term='';
  selected='';
- if(focus)manual();
+ if(focus){manual();planView?.focusGPS()}
  const layer=map&&L.layerGroup().addTo(map);
  if(map&&!map.getPane('guide'))map.createPane('guide').style.zIndex='390';
  function paint(){
@@ -311,7 +311,7 @@ export function mapGuide(el,map,features,manual){
    if(rows.includes(active))select.value=focus;
   }
   input.value=term;input.oninput=()=>{term=input.value;options()};options();
-  select.onchange=()=>{focus=highlight=select.value;paint()};
+  select.onchange=()=>{focus=highlight=select.value;paint();planView?.choose(p.rows.find(r=>r.key===focus))};
   el.querySelectorAll('button').forEach(b=>b.onclick=()=>{mode=b.textContent;term=focus=highlight='';paint()});
   map?.closePopup();
   if(!map){el.querySelector('.gd-info').append(' Mapa indisponível.');return}
@@ -335,11 +335,11 @@ export function mapGuide(el,map,features,manual){
    target.on('click',e=>{
     manual();focus=r.key;term=input.value='';options();select.value=focus;
     el.querySelector('.gd-info').innerHTML=detail(r);
-    L.popup({maxWidth:Math.min(245,map.getSize().x-65),maxHeight:Math.max(145,map.getSize().y-90)}).setLatLng(e.latlng).setContent(detail(r)).openOn(map);
+    L.popup({maxWidth:Math.min(245,map.getSize().x-65),maxHeight:Math.max(80,map.getSize().y-280),autoPanPaddingTopLeft:[15,80],autoPanPaddingBottomRight:[15,140]}).setLatLng(e.latlng).setContent(detail(r)).openOn(map);
    });
    if(highlight===r.key){
     highlight='';manual();
-    if(path)map.fitBounds(path.getBounds(),{padding:[35,40],maxZoom:16,animate:false});
+    if(path)map.fitBounds(path.getBounds(),{paddingTopLeft:[40,95],paddingBottomRight:[40,150],maxZoom:16,animate:false});
     else map.setView(r.start.slice(0,2),15,{animate:false});
     requestAnimationFrame(()=>{if(el.isConnected)el.closest('#v-montanha')?.querySelector('.snow-map')?.scrollIntoView({block:'center'})});
    }
@@ -348,5 +348,5 @@ export function mapGuide(el,map,features,manual){
  function detail(r){
   return `<strong>${r.name} · ${mark(r)}</strong><br>${r.area} · ${r.state}<br>${r.why}<br>${r.reason?r.reason+'. ':''}${r.note|| (r.flat?'Pouco declive médio no troço principal.':'')}<br><span class="gd-meta">${r.stats}<br>${r.weather}</span>`;
  }
- return subscribe(el,data=>{p=data;paint()});
+ return subscribe(el,data=>{p=data;planView?.data(p.rows,detail);paint()});
 }
